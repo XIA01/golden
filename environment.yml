@@ -1,0 +1,21 @@
+name: godel-crew
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+    - crewai>=0.28
+    - crewai-tools>=0.1
+    - ollama>=0.1.0
+    - langchain>=0.1
+    - langchain-community>=0.0
+    - python-dotenv>=1.0
+    - pydantic>=2.5
+    - pydantic-settings>=2.1
+    - httpx>=0.25
+    - requests>=2.31
+    - beautifulsoup4>=4.12
+    - pyyaml>=6.0
+    - tenacity>=8.2

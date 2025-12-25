@@ -416,35 +416,55 @@ class GödelOptimizer:
 
     def call_ollama(self, prompt: str, timeout: int = 60, model: Optional[str] = None) -> str:
         """Call Ollama API with specified model"""
+        import threading
         model_to_use = model or self.model
-        try:
-            import time
-            start_time = time.time()
-            response = requests.post(
-                f"{self.ollama_url}/api/generate",
-                json={
-                    "model": model_to_use,
-                    "prompt": prompt,
-                    "stream": False,
-                    "temperature": 0.7
-                },
-                timeout=timeout
-            )
-            elapsed = time.time() - start_time
+        result_holder = {'result': None, 'done': False, 'error': None}
 
-            if response.status_code == 200:
-                result = response.json()["response"]
-                if elapsed > 30:  # Advertencia si tomó más de 30 segundos
+        def make_request():
+            try:
+                response = requests.post(
+                    f"{self.ollama_url}/api/generate",
+                    json={
+                        "model": model_to_use,
+                        "prompt": prompt,
+                        "stream": False,
+                        "temperature": 0.7
+                    },
+                    timeout=timeout
+                )
+
+                if response.status_code == 200:
+                    result_holder['result'] = response.json().get("response", "")
+                else:
+                    result_holder['error'] = f"HTTP {response.status_code}"
+            except Exception as e:
+                result_holder['error'] = str(e)
+            finally:
+                result_holder['done'] = True
+
+        # Run request in thread with timeout
+        import time
+        start_time = time.time()
+        thread = threading.Thread(target=make_request, daemon=True)
+        thread.start()
+        thread.join(timeout=timeout + 5)  # Allow extra 5 seconds for cleanup
+        elapsed = time.time() - start_time
+
+        if result_holder['done']:
+            if result_holder['result']:
+                if elapsed > 30:
                     print(f" [{elapsed:.1f}s]", end="", flush=True)
-                return result
-            else:
-                print(f"  ⚠️ Error HTTP {response.status_code}")
-        except requests.exceptions.Timeout:
-            print(f"  ⚠️ TIMEOUT ({timeout}s) - Ollama muy lento o no responde")
-        except requests.exceptions.ConnectionError:
-            print(f"  ⚠️ ERROR: No se puede conectar a Ollama en {self.ollama_url}")
-        except Exception as e:
-            print(f"  ⚠️ Error: {e}")
+                return result_holder['result']
+            elif result_holder['error']:
+                if "Timeout" in result_holder['error'] or "timeout" in result_holder['error']:
+                    print(f"  ⚠️ TIMEOUT ({timeout}s) - Ollama muy lento")
+                elif "Connection" in result_holder['error']:
+                    print(f"  ⚠️ ERROR: No se puede conectar a Ollama")
+                else:
+                    print(f"  ⚠️ Error: {result_holder['error'][:50]}")
+        else:
+            print(f"  ⚠️ TIMEOUT ({timeout}s) - No hay respuesta")
+
         return ""
 
     def create_function(self, description: str) -> Optional[Tuple[str, Callable, str]]:
@@ -519,11 +539,17 @@ AHORA GENERA:"""
 
 Description: {description}
 
-IMPORTANT: Return ONLY test assertions using assert statements.
-Do NOT include the function definition.
-Do NOT include any explanations or markdown.
-Test normal cases, edge cases, and special values.
-Format each test as: assert {func_name}(...) == expected"""
+STRICT REQUIREMENTS:
+1. Return ONLY test assertions using assert statements
+2. Do NOT include the function definition
+3. Do NOT include any explanations or markdown
+4. Use SIMPLE, COMMON test values only
+5. DO NOT use float('inf'), float('nan'), complex numbers, or edge cases
+6. Test with basic integers, strings, lists if applicable
+7. Keep tests simple and realistic
+8. Format: assert {func_name}(...) == expected
+
+Generate 3-5 simple tests:"""
 
         # Usar el primer modelo del scheduler (más rápido para tests)
         test_model = self.MODEL_SCHEDULER[0] if self.MODEL_SCHEDULER else None

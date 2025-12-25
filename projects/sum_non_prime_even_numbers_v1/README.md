@@ -1,8 +1,8 @@
-# Proyecto: add_test_v1
+# Proyecto: sum_non_prime_even_numbers_v1
 
-## Función: `add_two_numbers`
+## Función: `sum_non_prime_even_numbers`
 
-**Descripción:** function that adds two numbers
+**Descripción:** suma los N numeros pares no primos
 
 ## Estadísticas
 

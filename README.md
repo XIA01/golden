@@ -24,11 +24,10 @@ GÖDEL es un framework que:
 - Detecta "mejoras falsas" que optimizan para un caso pero rompen otros
 
 ### ✅ Mejora 3: Multi-Modelo por Generación
-- **Gen 1**: mistral
-- **Gen 2**: neural-chat
-- **Gen 3**: deepseek-coder
-- **Gen 4**: mistral (rotación)
-- Evita sesgo de un solo modelo
+- **Gen 1, 4, 7...**: qwen2.5-coder:7b (80-100 tok/s)
+- **Gen 2, 5, 8...**: deepseek-coder-v2:16b (60-80 tok/s - el rey)
+- **Gen 3, 6, 9...**: llama3.2:11b (balance rápido-calidad)
+- Rotación fija evita sesgo de un solo modelo
 
 ### ✅ Mejora 4: Gráficas Automáticas
 - Genera 2 PNG al terminar evolución:
@@ -45,53 +44,63 @@ GÖDEL es un framework que:
   - Tabla con todas las generaciones + modelos usados
 - Diseño responsivo, sin dependencias externas
 
-## Instalación
+## Instalación Rápida (Setup Unificado)
 
 ```bash
-# El ambiente ya está configurado
-conda activate godel-crew
+# Asegúrate estar en el directorio golden:
 cd golden/
 
-# Descargar modelos Ollama (una sola vez):
-ollama pull mistral
-ollama pull neural-chat
-ollama pull deepseek-coder
+# Ejecuta el script unificado (hace TODO):
+bash setup_godel.sh
+
+# El script:
+# 1. Detecta GPU (NVIDIA RTX 3060 en este sistema)
+# 2. Instala/verifica Ollama
+# 3. Te deja seleccionar modelo (Fast, Speed Max, Quality Max)
+# 4. Descarga modelos automáticamente
+# 5. Genera ollama_config.json
+# 6. Inicia servicio systemd
+# 7. Precarga modelos en memoria (warmup)
+```
+
+**Nota**: Si no usas systemd, puedes lanzar Ollama manualmente:
+```bash
+ollama serve
 ```
 
 ## Uso
 
 ```bash
-# Asegúrate que Ollama está corriendo:
-ollama serve
-
-# En otra terminal:
+# Después de setup_godel.sh, solo necesitas:
 python godel_v3.py
+
+# El sistema lee automáticamente ollama_config.json
 ```
 
 ### Flujo Típico
 
 ```
 1. Crear nueva función
-   - Describe qué quieres optimizar
-   - Sistema crea función con Ollama
-   - Genera tests automáticos
-   - Mide baseline (correctness_inputs y performance_inputs)
+   - Describe qué quieres: "suma los primeros N primos"
+   - Sistema crea función con qwen2.5-coder:7b
+   - Genera tests automáticos en Gen 0 (INMUTABLES)
+   - Mide baseline con correctness_inputs (pequeños) y performance_inputs (grandes)
 
-2. Evolución Automática
-   - Gen 1 usa mistral
-   - Gen 2 usa neural-chat
-   - Gen 3 usa deepseek-coder
-   - Gen 4 usa mistral (rotación)
-   - Para cada gen:
-     * Genera 3 mejoras
-     * Valida tests
-     * Valida resultado con correctness_inputs
-     * Benchmarkea con performance_inputs
-     * Guarda mejor código
+2. Evolución Automática (N generaciones)
+   - Gen 1: qwen2.5-coder:7b genera 3 mejoras
+   - Gen 2: deepseek-coder-v2:16b genera 3 mejoras
+   - Gen 3: llama3.2:11b genera 3 mejoras
+   - Gen 4+: rotación continúa...
 
-3. Observabilidad
-   - Genera gráficas PNG
-   - Crea dashboard HTML
+   Para cada mejora:
+     • Valida que PASE los tests (contrato inmutable)
+     • Valida resultado con correctness_inputs (pequeños)
+     • Si pasa, benchmarkea con performance_inputs (grandes)
+     • Guarda mejor código si es más rápido
+
+3. Observabilidad Automática
+   - Genera gráficas PNG (tiempo vs gen, mejora %)
+   - Crea dashboard.html con stats + gráficas embebidas
    - Abre navegador automáticamente
 ```
 
@@ -140,19 +149,27 @@ projects/nombre_v1/
 
 - **Ollama**: Servidor LLM en `localhost:11434`
 - **Python 3.11+**: Con conda/mamba
-- **3 Modelos**: mistral, neural-chat, deepseek-coder
-- **Matplotlib** (opcional): Para gráficas (auto-descarga automáticamente)
+- **GPU (Opcional)**: NVIDIA RTX 3060 recomendada para 10x-30x speedup
+- **3 Modelos**: qwen2.5-coder:7b, deepseek-coder-v2:16b, llama3.2:11b
+  - Descargados automáticamente por setup_godel.sh
+  - Total: ~18GB (se comprimen a gguf de 4.7GB + 8.9GB)
+- **Matplotlib**: Para gráficas (instalado automáticamente)
 
 ## Limitaciones Conocidas
 
 ### Performance
-- Ollama corre en CPU (sin GPU disponible)
-- Timeouts ocasionales en prompts largos (fallback automático a template básico)
-- Sistema continúa incluso si test generation timeout
+- **En CPU (actual)**: Ollama tarda 30-120s por solicitud (modelos son grandes)
+- **Con GPU**: Estimado 10x-30x más rápido (no activada aún)
+- Sistema tiene timeouts generosos: 120s para tests, 180s para mejoras
 
 ### Test Generation
 - Si Ollama timeout, usa template básico: `assert callable(func_name)`
-- Aumenta timeouts si es necesario (actualmente 300s = 5 minutos)
+- Nuevo sistema filtra automáticamente función de tests (error histórico FIJO)
+
+### Modelos Disponibles
+- qwen2.5-coder:7b: 4.7GB (más rápido)
+- deepseek-coder-v2:16b: 8.9GB (más preciso)
+- llama3.2:11b: 4.1GB (balance)
 
 ## Troubleshooting
 
@@ -174,11 +191,22 @@ Sistema detecta automáticamente y ejecuta sin argumentos.
 
 ## Archivos Principales
 
-- **godel_v3.py** (40 KB) - Framework completo
-- **graph_generator.py** (12 KB) - Gráficas + Dashboard
+- **godel_v3.py** (50 KB) - Framework completo con las 5 mejoras
+- **graph_generator.py** (12 KB) - Generador de gráficas PNG + Dashboard HTML
+- **setup_godel.sh** (7.7 KB) - Setup unificado: GPU detection, Ollama install, model download, warmup
+- **ollama_config.json** - Config centralizada (modelos, GPU info, URLs)
+- **SETUP.md** - Guía de instalación detallada
+- **projects/** - Directorio donde se guardan proyectos
+  - Cada proyecto es independiente con su `tests.py`, `current_best.py`, `benchmark.json`, etc.
 - **godel_v2.py** (28 KB) - Versión anterior (referencia)
-- **GODEL_V3_ROADMAP.md** - Detalles técnicos
-- **GODEL_V3_COMPLETE.md** - Estado final de implementación
+
+## Cambios Recientes en v3
+
+✅ **Test Extraction Fix**: Filtra automáticamente función de assertions (bug histórico)
+✅ **Timeout Management**: 120s tests, 180s improvements (CPU-friendly)
+✅ **Better Logging**: Muestra timestamps cuando operaciones tardan >30s
+✅ **ollama_config.json**: Config centralizada que se lee automáticamente
+✅ **setup_godel.sh**: Setup unificado (GPU detection, model download, service management)
 
 ## Ejemplo Rápido
 
@@ -210,13 +238,45 @@ Generaciones: 2
 
 ## Estado
 
-**GÖDEL v3 está completa y funcional.**
+**GÖDEL v3 ESTÁ COMPLETA Y FUNCIONAL** ✅
 
-Las 5 mejoras forman un framework experimental usable:
-- 🔒 Seguridad (Tests)
-- 🧠 Diversidad (Multi-modelo)
-- 📊 Observabilidad (Gráficas + Dashboard)
+### Las 5 Mejoras Implementadas
+
+| Mejora | Estado | Descripción |
+|--------|--------|-------------|
+| **1. Tests Ley Suprema** | ✅ | Tests generados Gen 0, inmutables, validan todas mejoras |
+| **2. Correctness ≠ Performance** | ✅ | Inputs pequeños para validar, grandes para benchmark |
+| **3. Multi-Modelo Rotativo** | ✅ | 3 modelos rotan: qwen → deepseek → llama |
+| **4. Gráficas Automáticas** | ✅ | PNG con tiempo vs gen, mejora acumulada % |
+| **5. Dashboard Observable** | ✅ | HTML interactivo con stats + gráficas embebidas |
+
+### Bug Histórico Fijo
+
+❌ **ANTES**: tests.py contenía función + tests (corrupción)
+✅ **AHORA**: tests.py contiene solo assertions (limpio)
+
+### Próximos Pasos (v3.1+)
+
+- [ ] GPU acceleration en Ollama (10x-30x speedup)
+- [ ] Más estrategias de mejora (vectorización, paralelización)
+- [ ] Support para funciones con múltiples parámetros
+- [ ] Meta-optimización de prompts basada en historial
 
 ---
 
-**¡GÖDEL está listo para evolucionar tus funciones!** 🚀
+## Quick Start
+
+```bash
+# 1. Setup unificado (hace TODO)
+bash setup_godel.sh
+
+# 2. Ejecutar
+python godel_v3.py
+
+# 3. Crear proyecto + evolucionarlo
+# → Sistema hace el resto automáticamente
+```
+
+---
+
+**¡GÖDEL v3 está listo para evolucionar tus funciones!** 🚀

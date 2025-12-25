@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GÖDEL v3 - add_test_v1</title>
+    <title>GÖDEL v3 - sum_non_prime_even_numbers_v1</title>
     <style>
         * {
             margin: 0;
@@ -111,23 +111,23 @@
 <body>
     <div class="container">
         <header>
-            <h1>🚀 GÖDEL v3: add_test_v1</h1>
+            <h1>🚀 GÖDEL v3: sum_non_prime_even_numbers_v1</h1>
             <div class="stats">
                 <div class="stat">
                     <div class="stat-label">Baseline</div>
-                    <div class="stat-value">0.0002 ms</div>
+                    <div class="stat-value">0.012 ms</div>
                 </div>
                 <div class="stat">
                     <div class="stat-label">Mejor Tiempo</div>
-                    <div class="stat-value">0.0002 ms</div>
+                    <div class="stat-value">0.0077 ms</div>
                 </div>
                 <div class="stat">
                     <div class="stat-label">Mejora Total</div>
-                    <div class="stat-value">0.0%</div>
+                    <div class="stat-value">35.8%</div>
                 </div>
                 <div class="stat">
                     <div class="stat-label">Generaciones</div>
-                    <div class="stat-value">1</div>
+                    <div class="stat-value">7</div>
                 </div>
             </div>
         </header>
@@ -162,10 +162,58 @@
                     
             <tr>
                 <td>1</td>
-                <td>[Uso intensivo de built-ins Python, set/dict, vectorización]</td>
-                <td>0.0002</td>
-                <td>-20.0%</td>
-                <td>neural-chat</td>
+                <td>Estructuras y Caching</td>
+                <td>0.0088</td>
+                <td>+26.6%</td>
+                <td>qwen2.5-coder:7b</td>
+            </tr>
+            
+            <tr>
+                <td>2</td>
+                <td>Estructuras y Caching</td>
+                <td>0.026</td>
+                <td>-116.9%</td>
+                <td>deepseek-coder-v2:16b</td>
+            </tr>
+            
+            <tr>
+                <td>3</td>
+                <td>Estructuras y Caching</td>
+                <td>0.0081</td>
+                <td>+32.5%</td>
+                <td>deepseek-coder-v2:16b</td>
+            </tr>
+            
+            <tr>
+                <td>1</td>
+                <td>Eficiencia Pythonica</td>
+                <td>0.014</td>
+                <td>-16.6%</td>
+                <td>qwen2.5-coder:7b</td>
+            </tr>
+            
+            <tr>
+                <td>2</td>
+                <td>Estructuras y Caching</td>
+                <td>0.0078</td>
+                <td>+35.4%</td>
+                <td>deepseek-coder-v2:16b</td>
+            </tr>
+            
+            <tr>
+                <td>3</td>
+                <td>Eficiencia Pythonica</td>
+                <td>0.0111</td>
+                <td>+7.6%</td>
+                <td>deepseek-coder-v2:16b</td>
+            </tr>
+            
+            <tr>
+                <td>4</td>
+                <td>Estructuras y Caching</td>
+                <td>0.0077</td>
+                <td>+35.5%</td>
+                <td>qwen2.5-coder:7b</td>
             </tr>
             
                 </tbody>

@@ -253,15 +253,43 @@ class GödelOptimizer:
     # NUEVO en Mejora 3: Scheduler fijo de modelos para diversidad cognitiva
     # Cada generación usa un modelo distinto en orden fijo (no basado en performance)
     MODEL_SCHEDULER = [
-        "mistral",           # Gen 1, 4, 7, ... (0 % 3 = 0)
-        "neural-chat",       # Gen 2, 5, 8, ... (1 % 3 = 1) [fallback a mistral si no existe]
-        "deepseek-coder"     # Gen 3, 6, 9, ... (2 % 3 = 2) [fallback a mistral si no existe]
+        "qwen2.5-coder:7b",       # Gen 1, 4, 7... - Ultra rápido 80-100 tok/s
+        "deepseek-coder-v2:16b",  # Gen 2, 5, 8... - El rey 60-80 tok/s
+        "llama3.2:11b"            # Gen 3, 6, 9... - Balance rápido-calidad
     ]
 
     def __init__(self, ollama_url: str = "http://localhost:11434", model: str = "mistral"):
         self.ollama_url = ollama_url
         self.model = model
         self._available_models = None  # Cache de modelos disponibles
+
+        # NUEVO: Cargar configuración desde ollama_config.json si existe
+        self._load_config()
+
+    def _load_config(self):
+        """Carga configuración desde ollama_config.json si existe"""
+        config_path = Path("ollama_config.json")
+        if config_path.exists():
+            try:
+                with open(config_path) as f:
+                    config = json.load(f)
+
+                # Usar scheduler del config si existe
+                if "model_scheduler" in config:
+                    self.MODEL_SCHEDULER = config["model_scheduler"]
+                    if HAS_COLOR:
+                        print(_colored(f"  ✓ Cargada config: {len(self.MODEL_SCHEDULER)} modelos", Fore.GREEN))
+
+                # Usar keep-alive del config
+                if "ollama_keep_alive" in config:
+                    self.keep_alive = config["ollama_keep_alive"]
+
+                # Usar URL del config si existe
+                if "ollama_url" in config:
+                    self.ollama_url = config["ollama_url"]
+            except Exception as e:
+                if HAS_COLOR:
+                    print(_colored(f"  ⚠️  Error cargando config: {e}", Fore.YELLOW))
 
     def check_ollama(self) -> bool:
         """Verifica que Ollama esté disponible"""
@@ -276,42 +304,57 @@ class GödelOptimizer:
         if self._available_models is not None:
             return self._available_models
 
+        # Primero intenta desde Ollama
         try:
             response = requests.get(f"{self.ollama_url}/api/tags", timeout=5)
             if response.status_code == 200:
-                models = [m["model"].split(":")[0] for m in response.json().get("models", [])]
-                self._available_models = models if models else ["mistral"]
-                return self._available_models
+                # Retorna nombres completos incluyendo tag (ej: qwen2.5-coder:7b)
+                models = [m["model"] for m in response.json().get("models", [])]
+                if models:
+                    self._available_models = models
+                    return self._available_models
         except:
             pass
 
-        self._available_models = ["mistral"]
+        # Fallback: si Ollama no responde o no hay modelos, usa el scheduler de config
+        # (pueden estar en proceso de descarga)
+        if hasattr(self, 'MODEL_SCHEDULER') and self.MODEL_SCHEDULER:
+            self._available_models = self.MODEL_SCHEDULER
+            return self._available_models
+
+        self._available_models = ["mistral:latest"]
         return self._available_models
 
     def get_model_for_generation(self, generation_num: int) -> str:
         """
         NUEVO en Mejora 3: Retorna modelo para una generación específica
         Usa scheduler fijo: no elige el "mejor", rotates en orden definido
+        Gen 1,4,7... → qwen, Gen 2,5,8... → deepseek, Gen 3,6,9... → llama
         """
-        scheduled_model = self.MODEL_SCHEDULER[generation_num % len(self.MODEL_SCHEDULER)]
+        # Como las generaciones comienzan en 1, usamos (gen-1) para índice correcto
+        scheduled_model = self.MODEL_SCHEDULER[(generation_num - 1) % len(self.MODEL_SCHEDULER)]
         available = self.get_available_models()
 
         # Si el modelo programado está disponible, úsalo
         if scheduled_model in available:
             return scheduled_model
 
-        # Si no existe, fallback a mistral
-        if "mistral" in available:
-            return "mistral"
+        # Fallback: buscar variantes del modelo (con diferentes tags)
+        model_base = scheduled_model.split(":")[0]
+        for m in available:
+            if m.startswith(model_base):
+                return m
 
-        # Último recurso: usar cualquier modelo disponible
-        return available[0] if available else "mistral"
+        # Último recurso: usar el primer modelo disponible
+        return available[0] if available else "mistral:latest"
 
-    def call_ollama(self, prompt: str, timeout: int = 300, model: Optional[str] = None) -> str:
+    def call_ollama(self, prompt: str, timeout: int = 60, model: Optional[str] = None) -> str:
         """Llama a Ollama y obtiene respuesta"""
         # NUEVO en Mejora 3: Permitir especificar modelo, sino usa self.model
         model_to_use = model or self.model
         try:
+            import time
+            start_time = time.time()
             response = requests.post(
                 f"{self.ollama_url}/api/generate",
                 json={
@@ -322,10 +365,21 @@ class GödelOptimizer:
                 },
                 timeout=timeout
             )
+            elapsed = time.time() - start_time
+
             if response.status_code == 200:
-                return response.json()["response"]
+                result = response.json()["response"]
+                if elapsed > 30:  # Advertencia si tomó más de 30 segundos
+                    print(f" [{elapsed:.1f}s]", end="", flush=True)
+                return result
+            else:
+                print(f"  ⚠️ Error HTTP {response.status_code}")
+        except requests.exceptions.Timeout:
+            print(f"  ⚠️ TIMEOUT ({timeout}s) - Ollama muy lento o no responde")
+        except requests.exceptions.ConnectionError:
+            print(f"  ⚠️ ERROR: No se puede conectar a Ollama en {self.ollama_url}")
         except Exception as e:
-            print(f"  ⚠️ Timeout de Ollama: {e}")
+            print(f"  ⚠️ Error: {e}")
         return ""
 
     def create_function(self, description: str) -> Optional[Tuple[str, Callable, str]]:
@@ -336,7 +390,7 @@ class GödelOptimizer:
             (func_name, callable_func, source_code) o None
         """
         print(f"\n🔨 Creando función: {_colored(description[:50], Fore.CYAN)}...")
-        print(_colored("   Esperando respuesta de Ollama (30-60 seg)...", Fore.YELLOW))
+        print(_colored("   Esperando respuesta de Ollama (puede tardar 60-120 seg la primera vez)...", Fore.YELLOW))
 
         prompt = f"""Crea una función Python basada en esta descripción:
 
@@ -359,9 +413,13 @@ def nombre_funcion(param1, param2):
 
 AHORA GENERA:"""
 
-        result = self.call_ollama(prompt)
+        # Primera llamada es lenta, usar timeout más generoso (120 seg)
+        # Usar primer modelo del scheduler
+        create_model = self.MODEL_SCHEDULER[0] if self.MODEL_SCHEDULER else None
+        result = self.call_ollama(prompt, timeout=120, model=create_model)
 
         if not result:
+            print(_colored("  ❌ Ollama no respondió (timeout o error)", Fore.RED))
             return None
 
         # Extraer código
@@ -390,22 +448,32 @@ AHORA GENERA:"""
         Genera tests automáticos para una función (NUEVO en v3)
         Los tests definen un contrato inmutable que las mejoras deben respetar
         """
-        # Simplify prompt for faster generation
-        prompt = f"""Generate Python tests for: {func_name}
+        # Include function code in prompt so Ollama doesn't include it in response
+        prompt = f"""Generate Python tests for this function:
+
+```python
+{code}
+```
+
 Description: {description}
 
-Write simple tests using only assert statements. Test normal cases, edge cases, and special values.
-Format: assert {func_name}(...) == expected"""
+IMPORTANT: Return ONLY test assertions using assert statements.
+Do NOT include the function definition.
+Do NOT include any explanations or markdown.
+Test normal cases, edge cases, and special values.
+Format each test as: assert {func_name}(...) == expected"""
 
-        result = self.call_ollama(prompt, timeout=300, model="mistral")  # Use mistral (faster), 5 min timeout
+        # Usar el primer modelo del scheduler (más rápido para tests)
+        test_model = self.MODEL_SCHEDULER[0] if self.MODEL_SCHEDULER else None
+        result = self.call_ollama(prompt, timeout=120, model=test_model)
 
         if not result:
             print(_colored("  ⚠️  No se generaron tests automáticamente (timeout Ollama)", Fore.YELLOW))
             # Retornar template básico
             return TestRunner.generate_test_code(code, func_name, description)
 
-        # Extraer código de tests
-        tests_code = self._extract_python_code(result)
+        # Extraer solo las aserciones de tests (no la función)
+        tests_code = self._extract_test_assertions(result)
         if tests_code:
             print(_colored("  ✓ Tests generados exitosamente", Fore.GREEN))
         else:
@@ -414,55 +482,45 @@ Format: assert {func_name}(...) == expected"""
 
         return tests_code
 
-    def generate_improvements(self, func: Callable, code: str, num_improvements: int = 3, model: Optional[str] = None) -> List[Tuple[str, str]]:
-        """
-        Genera mejoras del código existente
-
-        Fuerza estrategias radicalmente diferentes
-
-        NUEVO en Mejora 3: Aceptar modelo específico para diversidad cognitiva
-        """
+    def generate_improvements(self, func: Callable, code: str, model: Optional[str] = None) -> List[Tuple[str, str]]:
         func_name = func.__name__
-        model_to_use = model or self.model
+        strategies = [
+            ("Optimización Matemática", "fórmula cerrada, algoritmo de menor complejidad (ej: O(1) o O(log n))"),
+            ("Estructuras y Caching", "memoización, sets/dicts para búsquedas rápidas, pre-cálculo"),
+            ("Eficiencia Pythonica", "uso intensivo de built-ins, vectorización o generadores")
+        ]
 
-        prompt = f"""Analiza esta función y genera {num_improvements} mejoras RADICALMENTE DIFERENTES:
+        improvements = []
 
-```python
-{code}
-```
+        for name, detail in strategies:
+            print(f"  ⚡ Solicitando estrategia: {Fore.CYAN}{name}...", end="", flush=True)
+            sys.stdout.flush()
 
-INSTRUCCIONES CRÍTICAS:
-1. Cada mejora DEBE usar estrategia COMPLETAMENTE DIFERENTE
-2. OBLIGATORIAMENTE usa estas estrategias (una por mejora):
-   - Mejora 1: Memoización/caching o estructura de datos más eficiente
-   - Mejora 2: Fórmula matemática cerrada o algoritmo más eficiente (ej: Gauss, Binet)
-   - Mejora 3: Uso intensivo de built-ins Python, set/dict, vectorización
-3. Mantén nombre de función: {func_name}
-4. TODAS deben ser código Python VÁLIDO
-5. TODAS deben retornar el MISMO resultado
-6. Retorna SOLO código sin explicaciones
+            prompt = f"""Analiza esta función y mejórala usando la estrategia: {name} ({detail}).
 
-Formato:
-### Estrategia 1: [nombre]
-```python
-def {func_name}(...):
-    ...
-```
+            Código actual:
+            ```python
+            {code}
+            ```
 
-### Estrategia 2: [nombre]
-```python
-def {func_name}(...):
-    ...
-```
+            REQUISITOS:
+            1. Mantener nombre de función: {func_name}
+            2. Retornar el mismo resultado exacto
+            3. Retornar SOLO código Python, sin texto explicativo
+            """
 
-etc...
+            # Timeout aumentado a 180s para CPU (es normal que sea lento)
+            result = self.call_ollama(prompt, timeout=180, model=model)
+            if result:
+                code_extracted = self._extract_python_code(result)
+                if code_extracted and f"def {func_name}" in code_extracted:
+                    improvements.append((name, code_extracted))
+                    print(" ✓")
+                else:
+                    print(" (no code)")
+            else:
+                print(" (timeout)")
 
-GENERA AHORA:"""
-
-        result = self.call_ollama(prompt, model=model_to_use)
-        improvements = self._parse_improvements(result, func_name)
-
-        print(_colored(f"  ✓ Mejoras generadas: {len(improvements)}", Fore.GREEN))
         return improvements
 
     def _extract_python_code(self, text: str) -> Optional[str]:
@@ -486,6 +544,58 @@ GENERA AHORA:"""
         for i, line in enumerate(lines):
             if line.strip().startswith('def '):
                 return '\n'.join(lines[i:]).split('```')[0].strip()
+
+        return None
+
+    def _extract_test_assertions(self, text: str) -> Optional[str]:
+        """Extrae SOLO assertions de tests, filtrando la definición de función"""
+        lines = text.split('\n')
+
+        # Extract all lines, filtering out function definitions
+        assertion_lines = []
+        in_def = False
+
+        for line in lines:
+            stripped = line.strip()
+
+            # Skip function definition blocks
+            if stripped.startswith('def '):
+                in_def = True
+                continue
+
+            # Exit function definition when we hit top-level code
+            if in_def and stripped and not line.startswith(' ') and not line.startswith('\t'):
+                in_def = False
+
+            # Skip lines inside function definitions
+            if in_def:
+                continue
+
+            # Skip markdown backticks and empty lines at start
+            if '```' in stripped or (not stripped and not assertion_lines):
+                continue
+
+            # Keep assertion lines and other valid Python
+            if stripped and (stripped.startswith('assert ') or stripped.startswith('#')):
+                assertion_lines.append(line)
+            elif stripped and not stripped.startswith('```'):
+                # Also keep non-empty lines that aren't markdown
+                if stripped and stripped[0] not in ('`', '*', '-', '=', '_'):
+                    assertion_lines.append(line)
+
+        # Clean up: remove leading empty lines
+        while assertion_lines and not assertion_lines[0].strip():
+            assertion_lines.pop(0)
+
+        # Clean up: remove trailing empty lines
+        while assertion_lines and not assertion_lines[-1].strip():
+            assertion_lines.pop()
+
+        if assertion_lines:
+            result = '\n'.join(assertion_lines).strip()
+            # Final filter: ensure we have at least one assertion
+            if 'assert ' in result:
+                return result
 
         return None
 
@@ -641,7 +751,22 @@ class GödelEvolutionEngine:
             correctness_args = []
             performance_args = []
 
-        print(f"\n⏱️  Midiendo rendimiento baseline con valor de performance...")
+        # VALIDAR que la función funciona con los argumentos inferidos
+        print(f"\n⏱️  Validando argumentos...")
+        try:
+            test_result = func(*performance_args)
+            print(f"  ✓ Función ejecutable")
+        except Exception as e:
+            print(f"  ⚠️  Error ejecutando con argumentos inferidos: {e}")
+            print(f"\n  Los argumentos inferidos no funcionan. Necesitas especificar argumentos manualmente.")
+            print(f"  Ejemplo: si la función espera 'particles' y 'dt', especifica:")
+            print(f"    Valor pequeño: [[0,0], [1,1], [2,2]]  (lista de posiciones)")
+            print(f"    Valor grande: 0.1  (delta de tiempo)")
+            print(f"\n  ⚠️  Por ahora: función marcada como sin parámetros")
+            correctness_args = []
+            performance_args = []
+
+        print(f"\n⏱️  Midiendo rendimiento baseline...")
         baseline_time = self.optimizer.benchmark(func, performance_args)
         project.set_baseline(baseline_time)
         project.benchmark["correctness_inputs"] = correctness_args
@@ -779,7 +904,6 @@ class GödelEvolutionEngine:
             improvements = self.optimizer.generate_improvements(
                 current_func,
                 current_code,
-                num_improvements=3,
                 model=gen_model  # NUEVO en Mejora 3: pasar modelo específico
             )
 

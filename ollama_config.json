@@ -1,0 +1,15 @@
+{
+  "gpu_enabled": true,
+  "gpu_type": "nvidia",
+  "gpu_info": "NVIDIA GeForce RTX 3060",
+  "ollama_url": "http://localhost:11434",
+  "ollama_keep_alive": "10m",
+  "model_scheduler": [
+  "qwen2.5-coder:7b",
+  "deepseek-coder-v2:16b",
+  "llama3.2:11b"
+],
+  "available_models": ["deepseek-coder-v2:16b","qwen2.5-coder:7b"],
+  "setup_date": "2025-12-25T11:18:40Z",
+  "notes": "Generado por setup_godel.sh - No editar manualmente"
+}

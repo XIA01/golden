@@ -1,0 +1,64 @@
+{
+  "project": "sum_non_prime_even_numbers_v1",
+  "created": "2025-12-25 08:35:11",
+  "baseline_time_ms": 0.012,
+  "best_time_ms": 0.0077,
+  "total_improvement": "35.8%",
+  "generations": [
+    {
+      "gen": 1,
+      "winner": "Estructuras y Caching",
+      "time_ms": 0.0088,
+      "improvement": "+26.6%",
+      "model": "qwen2.5-coder:7b"
+    },
+    {
+      "gen": 2,
+      "winner": "Estructuras y Caching",
+      "time_ms": 0.026,
+      "improvement": "-116.9%",
+      "model": "deepseek-coder-v2:16b"
+    },
+    {
+      "gen": 3,
+      "winner": "Estructuras y Caching",
+      "time_ms": 0.0081,
+      "improvement": "+32.5%",
+      "model": "deepseek-coder-v2:16b"
+    },
+    {
+      "gen": 1,
+      "winner": "Eficiencia Pythonica",
+      "time_ms": 0.014,
+      "improvement": "-16.6%",
+      "model": "qwen2.5-coder:7b"
+    },
+    {
+      "gen": 2,
+      "winner": "Estructuras y Caching",
+      "time_ms": 0.0078,
+      "improvement": "+35.4%",
+      "model": "deepseek-coder-v2:16b"
+    },
+    {
+      "gen": 3,
+      "winner": "Eficiencia Pythonica",
+      "time_ms": 0.0111,
+      "improvement": "+7.6%",
+      "model": "deepseek-coder-v2:16b"
+    },
+    {
+      "gen": 4,
+      "winner": "Estructuras y Caching",
+      "time_ms": 0.0077,
+      "improvement": "+35.5%",
+      "model": "qwen2.5-coder:7b"
+    }
+  ],
+  "correctness_inputs": [
+    10
+  ],
+  "performance_inputs": [
+    30
+  ]
+}

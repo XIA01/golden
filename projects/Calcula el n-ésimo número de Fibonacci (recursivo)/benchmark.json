@@ -1,0 +1,79 @@
+{
+  "project": "Calcula el n-\u00e9simo n\u00famero de Fibonacci (recursivo)",
+  "created": "2025-12-25 09:54:54",
+  "baseline_time_ms": 0.411,
+  "best_time_ms": 0.132,
+  "total_improvement": "67.9%",
+  "generations": [
+    {
+      "gen": 1,
+      "winner": "Eficiencia Pythonica",
+      "time_ms": 0.224,
+      "improvement": "+45.5%",
+      "model": "qwen2.5-coder:7b"
+    },
+    {
+      "gen": 2,
+      "winner": "Optimizaci\u00f3n Matem\u00e1tica",
+      "time_ms": 0.1569,
+      "improvement": "+61.8%",
+      "model": "deepseek-coder-v2:16b"
+    },
+    {
+      "gen": 3,
+      "winner": "Optimizaci\u00f3n Matem\u00e1tica",
+      "time_ms": 0.267,
+      "improvement": "+35.0%",
+      "model": "deepseek-coder-v2:16b"
+    },
+    {
+      "gen": 4,
+      "winner": "Estructuras y Caching",
+      "time_ms": 0.188,
+      "improvement": "+54.3%",
+      "model": "qwen2.5-coder:7b"
+    },
+    {
+      "gen": 5,
+      "winner": "Estructuras y Caching",
+      "time_ms": 0.18,
+      "improvement": "+56.2%",
+      "model": "deepseek-coder-v2:16b"
+    },
+    {
+      "gen": 6,
+      "winner": "Estructuras y Caching",
+      "time_ms": 0.132,
+      "improvement": "+67.9%",
+      "model": "deepseek-coder-v2:16b"
+    }
+  ],
+  "correctness_inputs": [
+    10
+  ],
+  "performance_inputs": [
+    5
+  ],
+  "convergence": {
+    "last_improvements": [
+      45.50006794958509,
+      61.825121656386514,
+      35.03614331067623,
+      54.257417615240215,
+      56.20404608058232
+    ],
+    "stagnant_gens": 0,
+    "variance_history": [
+      1.0637058777861794e-07,
+      7.85925642181701e-08
+    ]
+  },
+  "failures_log": [
+    {
+      "gen": 3,
+      "strategy": "Estructuras y Caching",
+      "reason": "tests_fallaron",
+      "code_snippet": "def calculate_sum(number):\n    num = abs(number)\n    if num in _cache:\n        return _cache[num]\n    total_sum = 0\n    while num > 0:\n        total_sum += num % 10\n        num //= 10\n    _cache[num] = total_sum\n    return total_sum\n\n_cache = {}"
+    }
+  ]
+}

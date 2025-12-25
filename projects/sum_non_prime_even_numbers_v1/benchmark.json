@@ -60,5 +60,11 @@
   ],
   "performance_inputs": [
     30
-  ]
+  ],
+  "convergence": {
+    "last_improvements": [],
+    "stagnant_gens": 0,
+    "variance_history": []
+  },
+  "failures_log": []
 }

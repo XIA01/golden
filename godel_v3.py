@@ -22,6 +22,7 @@ import inspect
 import shutil
 import sys
 import webbrowser
+import statistics
 from pathlib import Path
 from typing import Callable, Optional, List, Tuple, Dict
 import requests
@@ -62,6 +63,7 @@ class GödelProject:
         self.tests_file = self.project_dir / "tests.py"  # NUEVO en v3
         self.benchmark_file = self.project_dir / "benchmark.json"
         self.readme_file = self.project_dir / "README.md"
+        self.invariants_file = self.project_dir / "invariants.py"  # NUEVO en v4/GÖDEL-TEST
 
         self._ensure_dirs()
         self._load_benchmark()
@@ -81,6 +83,15 @@ class GödelProject:
                     self.benchmark["correctness_inputs"] = self.benchmark.get("test_cases", [])
                     self.benchmark["performance_inputs"] = self.benchmark.get("test_cases", [])
                     del self.benchmark["test_cases"]
+                # NUEVO en v4: campos de observación del sistema
+                if "convergence" not in self.benchmark:
+                    self.benchmark["convergence"] = {
+                        "last_improvements": [],      # Últimas 5 mejoras %
+                        "stagnant_gens": 0,           # Gens consecutivas sin mejora
+                        "variance_history": []        # Varianza de ejecuciones
+                    }
+                if "failures_log" not in self.benchmark:
+                    self.benchmark["failures_log"] = []  # Propuestas rechazadas
         else:
             self.benchmark = {
                 "project": self.name,
@@ -90,7 +101,13 @@ class GödelProject:
                 "total_improvement": "0%",
                 "generations": [],
                 "correctness_inputs": [],      # NUEVO en Mejora 2: pequeños, para validar
-                "performance_inputs": []       # NUEVO en Mejora 2: grandes, para medir
+                "performance_inputs": [],      # NUEVO en Mejora 2: grandes, para medir
+                "convergence": {               # NUEVO en v4: observación del sistema
+                    "last_improvements": [],    # Últimas 5 mejoras %
+                    "stagnant_gens": 0,         # Gens consecutivas sin mejora
+                    "variance_history": []      # Varianza de ejecuciones
+                },
+                "failures_log": []             # NUEVO en v4: propuestas rechazadas
             }
 
     def save_benchmark(self):
@@ -143,6 +160,23 @@ class GödelProject:
         """Verifica si el proyecto tiene tests"""
         return self.tests_file.exists()
 
+    def save_invariants(self, invariants_code: str) -> Path:
+        """NUEVO en v4: Guarda invariants minados automáticamente"""
+        with open(self.invariants_file, 'w') as f:
+            f.write(invariants_code)
+        return self.invariants_file
+
+    def get_invariants(self) -> Optional[str]:
+        """NUEVO en v4: Obtiene los invariants del proyecto"""
+        if self.invariants_file.exists():
+            with open(self.invariants_file) as f:
+                return f.read()
+        return None
+
+    def has_invariants(self) -> bool:
+        """NUEVO en v4: Verifica si el proyecto tiene invariants"""
+        return self.invariants_file.exists()
+
     def update_generation(self, gen_num: int, winner: str, time_ms: float, improvement_pct: float, model: Optional[str] = None):
         """Actualiza información de una generación (NUEVO en Mejora 3: agregar modelo)"""
         entry = {
@@ -164,6 +198,17 @@ class GödelProject:
                                / self.benchmark["baseline_time_ms"]) * 100
             self.benchmark["total_improvement"] = f"{total_improvement:.1f}%"
 
+        self.save_benchmark()
+
+    def log_failure(self, gen_num: int, strategy_name: str, reason: str, code_snippet: str = ""):
+        """NUEVO en v4: Registra un fallo de mejora para análisis posterior"""
+        failure_entry = {
+            "gen": gen_num,
+            "strategy": strategy_name,
+            "reason": reason,
+            "code_snippet": code_snippet[:500] if code_snippet else ""  # Primeros 500 chars
+        }
+        self.benchmark["failures_log"].append(failure_entry)
         self.save_benchmark()
 
     def set_baseline(self, time_ms: float):
@@ -646,19 +691,34 @@ Format each test as: assert {func_name}(...) == expected"""
 
         return improvements
 
-    def benchmark(self, func: Callable, args: List, iterations: int = 5) -> float:
-        """Mide tiempo de ejecución promedio"""
+    def benchmark(self, func: Callable, args: List, iterations: int = 10) -> Tuple[float, float, float]:
+        """
+        NUEVO en v4: Mide estabilidad de ejecución con múltiples métricas
+
+        Returns:
+            (avg_time_ms, variance, jitter)
+            - avg_time_ms: Promedio de tiempo (ms)
+            - variance: Varianza de las ejecuciones
+            - jitter: Diferencia entre max y min (volatilidad)
+        """
         times = []
         for _ in range(iterations):
             try:
                 start = time.perf_counter()
                 func(*args)
                 end = time.perf_counter()
-                times.append(end - start)
+                times.append((end - start) * 1000)  # Convertir a ms
             except:
-                return float('inf')
+                return float('inf'), float('inf'), float('inf')
 
-        return sum(times) / len(times) if times else float('inf')
+        if not times:
+            return float('inf'), float('inf'), float('inf')
+
+        avg_time = sum(times) / len(times)
+        variance = statistics.variance(times) if len(times) > 1 else 0
+        jitter = max(times) - min(times)
+
+        return avg_time, variance, jitter
 
     def infer_test_args(self, func: Callable) -> List:
         """Infiere argumentos de prueba de la firma de la función"""
@@ -688,6 +748,133 @@ Format each test as: assert {func_name}(...) == expected"""
 
         # Si no hay argumentos, retornar lista vacía (función sin parámetros)
         return args
+
+    def generate_test_inputs(self, func: Callable, num_inputs: int = 50) -> List[Tuple]:
+        """NUEVO en v4/GÖDEL-TEST: Genera inputs exploratorios para minar invariants"""
+        sig = inspect.signature(func)
+        num_params = len([p for p in sig.parameters.values() if p.name not in ('self', 'cls')])
+
+        if num_params == 0:
+            # Función sin parámetros
+            return [() for _ in range(num_inputs)]
+
+        if num_params == 1:
+            # Función con 1 parámetro: generar valores variados
+            inputs = []
+            param = list(sig.parameters.values())[0]
+
+            # Determinar tipo de parámetro
+            param_type = param.annotation if param.annotation != inspect.Parameter.empty else int
+
+            if param_type == int:
+                values = [0, 1, 2, 5, 10, -1, -10, 100, 1000]
+                values += [i for i in range(1, num_inputs - len(values) + 1)]
+            elif param_type == float:
+                values = [0.0, 1.0, -1.0, 0.5, 1.5, 10.0, -10.0]
+                values += [float(i) * 0.1 for i in range(1, num_inputs - len(values) + 1)]
+            elif param_type == str:
+                values = ["", "a", "test"] + ["x" * i for i in range(1, num_inputs - 2)]
+                values += ["test"] * max(0, num_inputs - len(values))
+            else:
+                # Default: usar el método infer_test_args
+                default_arg = self.infer_test_args(func)[0]
+                values = [default_arg] * num_inputs
+
+            # Limitar a num_inputs
+            values = values[:num_inputs]
+            inputs = [(v,) for v in values]
+        else:
+            # Función con múltiples parámetros: usar valores por defecto
+            default_args = self.infer_test_args(func)
+            inputs = [tuple(default_args) for _ in range(num_inputs)]
+
+        return inputs
+
+    def mine_invariants(self, func: Callable, code: str, inputs: List[Tuple]) -> Optional[str]:
+        """NUEVO en v4/GÖDEL-TEST: Mina invariants básicos de una función"""
+        invariants = {
+            "return_type": None,
+            "deterministic": True,
+            "no_crash": True,
+            "constraints": []
+        }
+
+        results = {}
+        return_types = set()
+        crashes = 0
+
+        for input_tuple in inputs:
+            try:
+                result = func(*input_tuple)
+                results[input_tuple] = result
+                return_types.add(type(result).__name__)
+            except Exception as e:
+                crashes += 1
+                invariants["no_crash"] = False
+
+        # Determinar tipo de retorno consistente
+        if len(return_types) == 1:
+            invariants["return_type"] = return_types.pop()
+        else:
+            # Tipos múltiples = no hay invariant de tipo
+            invariants["return_type"] = None
+
+        # Verificar determinismo
+        for input_val, result1 in results.items():
+            result2 = func(*input_val)
+            if result1 != result2:
+                invariants["deterministic"] = False
+                break
+
+        # Generar código de invariants
+        code_lines = [
+            '"""NOVO en v4: Invariants emergentes minados automáticamente',
+            f"Generados para validar mejoras - NO deben ser modificados",
+            '"""',
+            '',
+            f'# Invariant 1: Tipo de retorno{" (puede variar)" if invariants["return_type"] is None else ""}',
+        ]
+
+        if invariants["return_type"]:
+            code_lines.append(f'RETURN_TYPE = "{invariants["return_type"]}"')
+        else:
+            code_lines.append('RETURN_TYPE = None  # Type varies')
+
+        code_lines.extend([
+            '',
+            f'# Invariant 2: Determinismo',
+            f'IS_DETERMINISTIC = {invariants["deterministic"]}',
+            '',
+            f'# Invariant 3: Robustez',
+            f'NO_CRASH = {invariants["no_crash"]}',
+            f'CRASH_COUNT = {crashes} de {len(inputs)} inputs',
+        ])
+
+        return '\n'.join(code_lines)
+
+    def validate_hard_invariants(self, improved_func: Callable, invariants_code: str, test_inputs: List[Tuple]) -> Tuple[bool, str]:
+        """NUEVO en v4: Valida hard invariants (tipo de retorno, no-crash)"""
+        # Parsear código de invariants
+        return_type_required = None
+        if 'RETURN_TYPE = "' in invariants_code:
+            import re
+            match = re.search(r'RETURN_TYPE = "(\w+)"', invariants_code)
+            if match:
+                return_type_required = match.group(1)
+
+        # Validar tipo de retorno y robustez
+        for input_tuple in test_inputs[:10]:  # Validar con primeros 10 inputs
+            try:
+                result = improved_func(*input_tuple)
+                # Validar tipo de retorno si está especificado
+                if return_type_required:
+                    actual_type = type(result).__name__
+                    if actual_type != return_type_required:
+                        return False, f"Tipo de retorno cambió: esperado {return_type_required}, obtuvo {actual_type}"
+            except Exception as e:
+                return False, f"Falla de robustez: {str(e)[:50]}"
+
+        return True, "✓ Hard invariants válidos"
 
 
 class GödelEvolutionEngine:
@@ -767,10 +954,12 @@ class GödelEvolutionEngine:
             performance_args = []
 
         print(f"\n⏱️  Midiendo rendimiento baseline...")
-        baseline_time = self.optimizer.benchmark(func, performance_args)
+        baseline_time, baseline_var, baseline_jit = self.optimizer.benchmark(func, performance_args)
         project.set_baseline(baseline_time)
         project.benchmark["correctness_inputs"] = correctness_args
         project.benchmark["performance_inputs"] = performance_args
+        # NUEVO en v4: Guardar métrica de estabilidad inicial
+        project.benchmark["convergence"]["variance_history"].append(baseline_var)
         project.save_benchmark()
 
         # NUEVO en v3: Generar tests automáticos en Gen 0 (INMUTABLES)
@@ -786,6 +975,19 @@ class GödelEvolutionEngine:
                 print(_colored(f"  {tests_msg}", Fore.YELLOW))
         else:
             print(_colored("  ⚠️  No se generaron tests", Fore.YELLOW))
+
+        # NUEVO en v4/GÖDEL-TEST: Minar invariants automáticamente
+        print(f"\n🔍 Minando invariants (GÖDEL-TEST v1)...")
+        try:
+            test_inputs = self.optimizer.generate_test_inputs(func, num_inputs=50)
+            invariants_code = self.optimizer.mine_invariants(func, code, test_inputs)
+            if invariants_code:
+                project.save_invariants(invariants_code)
+                print(_colored("  ✓ Invariants minados y guardados", Fore.GREEN))
+            else:
+                print(_colored("  ⚠️  No se pudieron minar invariants", Fore.YELLOW))
+        except Exception as e:
+            print(_colored(f"  ⚠️  Error minando invariants: {str(e)[:50]}", Fore.YELLOW))
 
         print(f"\n{_colored('✓ Proyecto creado:', Fore.GREEN)} {_colored(project_name, Fore.GREEN + Style.BRIGHT)}")
         print(f"  {_colored('Baseline:', Fore.YELLOW)} {_colored(f'{baseline_time*1000:.4f} ms', Fore.CYAN)}")
@@ -878,7 +1080,9 @@ class GödelEvolutionEngine:
             performance_args = []
 
         # Medir con performance_args (los grandes)
-        current_time = self.optimizer.benchmark(current_func, performance_args)
+        current_time, current_var, current_jit = self.optimizer.benchmark(current_func, performance_args)
+        # NUEVO en v4: Guardar métrica de estabilidad antes de evolucion
+        project.benchmark["convergence"]["variance_history"].append(current_var)
 
         # NUEVO en v3: Cargar tests (si existen)
         tests_code = project.get_tests()
@@ -888,7 +1092,7 @@ class GödelEvolutionEngine:
         print(_colored(f"EVOLUCIÓN: {project.name}", Fore.MAGENTA + Style.BRIGHT))
         print(f"{_colored('='*70, Fore.CYAN)}")
         print(f"Función: {_colored(f'{func_name}()', Fore.CYAN)}")
-        print(f"Tiempo actual: {_colored(f'{current_time*1000:.4f} ms', Fore.YELLOW)}")
+        print(f"Tiempo actual: {_colored(f'{current_time:.4f} ms', Fore.YELLOW)} (varianza: {_colored(f'{current_var:.2f}', Fore.YELLOW)})")
         if has_tests:
             print(f"Tests: {_colored('✓ Presente (Ley Suprema)', Fore.GREEN)}")
         else:
@@ -930,6 +1134,8 @@ class GödelEvolutionEngine:
                         # Si los tests no pasan, rechazar la mejora
                         if not tests_passed:
                             print(f"  ├─ {name}: {_colored('✗ TESTS FALLARON', Fore.RED)} - {_colored(tests_msg.split(':')[0], Fore.RED)}")
+                            # NUEVO en v4: Registrar fallo
+                            project.log_failure(gen, name, "tests_fallaron", code)
                             continue
 
                     # NUEVO en Mejora 2: Validar resultado con correctness_args (pequeños)
@@ -938,16 +1144,20 @@ class GödelEvolutionEngine:
                     except Exception as exec_error:
                         # Si la mejora falla en ejecución, marcar como ERROR pero continuar
                         print(f"  ├─ {name}: {_colored('✗ ERROR EN EJECUCIÓN', Fore.RED)} ({str(exec_error)[:30]})")
+                        # NUEVO en v4: Registrar fallo
+                        project.log_failure(gen, name, f"error_ejecucion: {str(exec_error)[:50]}", code)
                         continue
 
                     # Si baseline_result es None (función original con error), comparar cualquier mejora que funcione
                     if baseline_result is not None and improved_result != baseline_result:
                         # Si el resultado es diferente, rechazar
                         print(f"  ├─ {name}: {_colored('✗ INCORRECTO', Fore.RED)}")
+                        # NUEVO en v4: Registrar fallo
+                        project.log_failure(gen, name, "resultado_incorrecto", code)
                         continue
 
                     # Solo si la corrección es OK, medir performance con performance_args (grandes)
-                    improved_time = self.optimizer.benchmark(improved_func, performance_args)
+                    improved_time, improved_var, improved_jit = self.optimizer.benchmark(improved_func, performance_args)
 
                     # Calcular mejora (evitar división por cero)
                     if current_time > 0:
@@ -962,7 +1172,7 @@ class GödelEvolutionEngine:
                         status = _colored("✗", Fore.YELLOW)
                         time_color = Fore.YELLOW
 
-                    print(f"  ├─ {name}: {_colored(f'{improved_time*1000:.4f} ms', time_color)} ({_colored(f'{improvement_pct:+.1f}%', Fore.CYAN)}) {status}")
+                    print(f"  ├─ {name}: {_colored(f'{improved_time:.4f} ms', time_color)} ({_colored(f'{improvement_pct:+.1f}%', Fore.CYAN)}) {status}")
 
                     if improved_time < gen_best_time:
                         gen_best_time = improved_time
@@ -975,6 +1185,8 @@ class GödelEvolutionEngine:
 
                 except Exception as e:
                     print(f"  ├─ {name}: {_colored('✗ ERROR', Fore.RED)} ({str(e)[:40]})")
+                    # NUEVO en v4: Registrar fallo general
+                    project.log_failure(gen, name, f"error_general: {str(e)[:50]}", "")
 
             # Guardar mejor de la generación
             if gen_best:
@@ -984,6 +1196,29 @@ class GödelEvolutionEngine:
                               / project.benchmark["baseline_time_ms"]) * 100
                 # NUEVO en Mejora 3: Guardar modelo usado en esta generación
                 project.update_generation(gen, name, time_val, improvement, model=gen_model)
+
+                # NUEVO en v4: Criterio de Convergencia
+                project.benchmark["convergence"]["last_improvements"].append(improvement)
+                if len(project.benchmark["convergence"]["last_improvements"]) > 5:
+                    project.benchmark["convergence"]["last_improvements"].pop(0)
+
+                # Detectar estancamiento: si mejora promedio < 1% en últimas N generaciones
+                if len(project.benchmark["convergence"]["last_improvements"]) >= 3:
+                    recent_avg = sum(project.benchmark["convergence"]["last_improvements"]) / len(project.benchmark["convergence"]["last_improvements"])
+                    if recent_avg < 1.0:
+                        project.benchmark["convergence"]["stagnant_gens"] += 1
+                    else:
+                        project.benchmark["convergence"]["stagnant_gens"] = 0
+                else:
+                    project.benchmark["convergence"]["stagnant_gens"] = 0
+
+                # Si convergencia detectada, parar evolución automáticamente
+                if project.benchmark["convergence"]["stagnant_gens"] >= 3:
+                    print(f"\n{_colored('🔍 CONVERGENCIA DETECTADA', Fore.CYAN + Style.BRIGHT)}")
+                    print(f"   Mejora < 1% en {project.benchmark['convergence']['stagnant_gens']} generaciones consecutivas")
+                    print(f"{_colored('⏹️  Evolución pausada automáticamente', Fore.GREEN)}")
+                    project.save_benchmark()
+                    break
 
                 # Mostrar código ganador
                 print(f"\n  {_colored(f'[GEN {gen} GANADOR]', Fore.GREEN + Style.BRIGHT)} {_colored(name, Fore.GREEN)}: {_colored(f'{time_val*1000:.4f} ms', Fore.CYAN)}")

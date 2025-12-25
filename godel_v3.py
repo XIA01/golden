@@ -1,5 +1,5 @@
 """
-GÖDEL v2: Sistema de Evolución Infinita de Código
+GÖDEL v3: Sistema de Evolución Infinita de Código con Robustez Garantizada
 
 Características:
 ✓ Proyectos independientes con carpetas dedicadas
@@ -10,6 +10,9 @@ Características:
 ✓ Colores en terminal
 ✓ Mostrar código ganador
 ✓ Meta-optimización de prompts
+✓ TESTS COMO LEY SUPREMA (Nuevo en v3)
+✓ Validación automática de tests
+✓ Rechazo de mejoras que rompan invariantes
 """
 
 import os
@@ -18,9 +21,17 @@ import time
 import inspect
 import shutil
 import sys
+import webbrowser
 from pathlib import Path
 from typing import Callable, Optional, List, Tuple, Dict
 import requests
+
+# NUEVO en Mejora 4 & 5: Generador de gráficas y dashboard
+try:
+    from graph_generator import GraphGenerator, DashboardGenerator
+    HAS_GRAPHS = True
+except ImportError:
+    HAS_GRAPHS = False
 
 try:
     from colorama import Fore, Back, Style, init
@@ -48,6 +59,7 @@ class GödelProject:
         self.project_dir = self.base_dir / project_name
         self.history_dir = self.project_dir / "history"
         self.current_best = self.project_dir / "current_best.py"
+        self.tests_file = self.project_dir / "tests.py"  # NUEVO en v3
         self.benchmark_file = self.project_dir / "benchmark.json"
         self.readme_file = self.project_dir / "README.md"
 
@@ -64,6 +76,11 @@ class GödelProject:
         if self.benchmark_file.exists():
             with open(self.benchmark_file) as f:
                 self.benchmark = json.load(f)
+                # Backward compatibility: convertir test_cases a correctness_inputs
+                if "test_cases" in self.benchmark and "correctness_inputs" not in self.benchmark:
+                    self.benchmark["correctness_inputs"] = self.benchmark.get("test_cases", [])
+                    self.benchmark["performance_inputs"] = self.benchmark.get("test_cases", [])
+                    del self.benchmark["test_cases"]
         else:
             self.benchmark = {
                 "project": self.name,
@@ -72,7 +89,8 @@ class GödelProject:
                 "best_time_ms": None,
                 "total_improvement": "0%",
                 "generations": [],
-                "test_cases": []
+                "correctness_inputs": [],      # NUEVO en Mejora 2: pequeños, para validar
+                "performance_inputs": []       # NUEVO en Mejora 2: grandes, para medir
             }
 
     def save_benchmark(self):
@@ -105,14 +123,38 @@ class GödelProject:
                 return f.read()
         return None
 
-    def update_generation(self, gen_num: int, winner: str, time_ms: float, improvement_pct: float):
-        """Actualiza información de una generación"""
-        self.benchmark["generations"].append({
+    def save_tests(self, tests_code: str) -> Path:
+        """Guarda tests (una sola vez, en Gen 0, INMUTABLE)"""
+        if self.tests_file.exists():
+            return self.tests_file  # Ya existen, no sobrescribir
+
+        with open(self.tests_file, 'w') as f:
+            f.write(tests_code)
+        return self.tests_file
+
+    def get_tests(self) -> Optional[str]:
+        """Obtiene los tests del proyecto"""
+        if self.tests_file.exists():
+            with open(self.tests_file) as f:
+                return f.read()
+        return None
+
+    def has_tests(self) -> bool:
+        """Verifica si el proyecto tiene tests"""
+        return self.tests_file.exists()
+
+    def update_generation(self, gen_num: int, winner: str, time_ms: float, improvement_pct: float, model: Optional[str] = None):
+        """Actualiza información de una generación (NUEVO en Mejora 3: agregar modelo)"""
+        entry = {
             "gen": gen_num,
             "winner": winner,
             "time_ms": round(time_ms * 1000, 4),
             "improvement": f"{improvement_pct:+.1f}%"
-        })
+        }
+        # NUEVO en Mejora 3: Guardar qué modelo se usó
+        if model:
+            entry["model"] = model
+        self.benchmark["generations"].append(entry)
 
         if self.benchmark["best_time_ms"] is None or time_ms < self.benchmark["best_time_ms"]:
             self.benchmark["best_time_ms"] = round(time_ms * 1000, 4)
@@ -149,18 +191,77 @@ class GödelProject:
 
 """
         for gen in self.benchmark['generations']:
-            readme += f"- Gen {gen['gen']}: **{gen['winner']}** ({gen['time_ms']} ms, {gen['improvement']})\n"
+            # NUEVO en Mejora 3: Mostrar modelo usado si existe
+            model_info = f" (modelo: {gen['model']})" if "model" in gen else ""
+            readme += f"- Gen {gen['gen']}: **{gen['winner']}** ({gen['time_ms']} ms, {gen['improvement']}){model_info}\n"
 
         with open(self.readme_file, 'w') as f:
             f.write(readme)
 
 
+class TestRunner:
+    """Ejecuta y valida tests automáticamente (NUEVO en v3)"""
+
+    @staticmethod
+    def run_tests(tests_code: str, func_code: str, func_name: str) -> Tuple[bool, str]:
+        """
+        Ejecuta tests contra una función
+
+        Returns:
+            (tests_passed: bool, output: str)
+        """
+        try:
+            # Crear namespace con la función
+            namespace = {}
+            exec(func_code, namespace)
+
+            if func_name not in namespace:
+                return False, f"Función {func_name} no encontrada"
+
+            # Agregar función al namespace de tests
+            test_namespace = {**namespace}
+
+            # Ejecutar tests
+            exec(tests_code, test_namespace)
+
+            # Si llegamos aquí sin excepciones, tests pasaron
+            return True, "✓ Todos los tests pasaron"
+
+        except AssertionError as e:
+            return False, f"❌ Test falló: {str(e)}"
+        except Exception as e:
+            return False, f"❌ Error en tests: {str(e)[:100]}"
+
+    @staticmethod
+    def generate_test_code(func_code: str, func_name: str, description: str) -> Optional[str]:
+        """Genera tests básicos para una función (stub - implementar con Ollama)"""
+        # Template básico si Ollama falla
+        template = '"""Tests para ' + func_name + '\n'
+        template += 'Descripción: ' + description + '\n'
+        template += 'NOTA: Estos tests son INMUTABLES y definen el contrato de la función.\n'
+        template += 'Ninguna mejora es válida si rompe estos tests.\n'
+        template += '"""\n\n'
+        template += '# Test básico: función debe existir y ser callable\n'
+        template += 'assert callable(' + func_name + '), "Función debe ser callable"\n'
+        template += '\n# Nota: Tests más exhaustivos se generan con Ollama cuando está disponible\n'
+        return template
+
+
 class GödelOptimizer:
     """Optimizador con soporte a Ollama"""
+
+    # NUEVO en Mejora 3: Scheduler fijo de modelos para diversidad cognitiva
+    # Cada generación usa un modelo distinto en orden fijo (no basado en performance)
+    MODEL_SCHEDULER = [
+        "mistral",           # Gen 1, 4, 7, ... (0 % 3 = 0)
+        "neural-chat",       # Gen 2, 5, 8, ... (1 % 3 = 1) [fallback a mistral si no existe]
+        "deepseek-coder"     # Gen 3, 6, 9, ... (2 % 3 = 2) [fallback a mistral si no existe]
+    ]
 
     def __init__(self, ollama_url: str = "http://localhost:11434", model: str = "mistral"):
         self.ollama_url = ollama_url
         self.model = model
+        self._available_models = None  # Cache de modelos disponibles
 
     def check_ollama(self) -> bool:
         """Verifica que Ollama esté disponible"""
@@ -170,13 +271,51 @@ class GödelOptimizer:
         except:
             return False
 
-    def call_ollama(self, prompt: str, timeout: int = 180) -> str:
+    def get_available_models(self) -> List[str]:
+        """Obtiene lista de modelos disponibles en Ollama (cached)"""
+        if self._available_models is not None:
+            return self._available_models
+
+        try:
+            response = requests.get(f"{self.ollama_url}/api/tags", timeout=5)
+            if response.status_code == 200:
+                models = [m["model"].split(":")[0] for m in response.json().get("models", [])]
+                self._available_models = models if models else ["mistral"]
+                return self._available_models
+        except:
+            pass
+
+        self._available_models = ["mistral"]
+        return self._available_models
+
+    def get_model_for_generation(self, generation_num: int) -> str:
+        """
+        NUEVO en Mejora 3: Retorna modelo para una generación específica
+        Usa scheduler fijo: no elige el "mejor", rotates en orden definido
+        """
+        scheduled_model = self.MODEL_SCHEDULER[generation_num % len(self.MODEL_SCHEDULER)]
+        available = self.get_available_models()
+
+        # Si el modelo programado está disponible, úsalo
+        if scheduled_model in available:
+            return scheduled_model
+
+        # Si no existe, fallback a mistral
+        if "mistral" in available:
+            return "mistral"
+
+        # Último recurso: usar cualquier modelo disponible
+        return available[0] if available else "mistral"
+
+    def call_ollama(self, prompt: str, timeout: int = 300, model: Optional[str] = None) -> str:
         """Llama a Ollama y obtiene respuesta"""
+        # NUEVO en Mejora 3: Permitir especificar modelo, sino usa self.model
+        model_to_use = model or self.model
         try:
             response = requests.post(
                 f"{self.ollama_url}/api/generate",
                 json={
-                    "model": self.model,
+                    "model": model_to_use,
                     "prompt": prompt,
                     "stream": False,
                     "temperature": 0.7
@@ -246,13 +385,45 @@ AHORA GENERA:"""
 
         return None
 
-    def generate_improvements(self, func: Callable, code: str, num_improvements: int = 3) -> List[Tuple[str, str]]:
+    def generate_tests(self, func_name: str, code: str, description: str) -> Optional[str]:
+        """
+        Genera tests automáticos para una función (NUEVO en v3)
+        Los tests definen un contrato inmutable que las mejoras deben respetar
+        """
+        # Simplify prompt for faster generation
+        prompt = f"""Generate Python tests for: {func_name}
+Description: {description}
+
+Write simple tests using only assert statements. Test normal cases, edge cases, and special values.
+Format: assert {func_name}(...) == expected"""
+
+        result = self.call_ollama(prompt, timeout=300, model="mistral")  # Use mistral (faster), 5 min timeout
+
+        if not result:
+            print(_colored("  ⚠️  No se generaron tests automáticamente (timeout Ollama)", Fore.YELLOW))
+            # Retornar template básico
+            return TestRunner.generate_test_code(code, func_name, description)
+
+        # Extraer código de tests
+        tests_code = self._extract_python_code(result)
+        if tests_code:
+            print(_colored("  ✓ Tests generados exitosamente", Fore.GREEN))
+        else:
+            print(_colored("  ⚠️  No se pudo extraer código de tests", Fore.YELLOW))
+            return TestRunner.generate_test_code(code, func_name, description)
+
+        return tests_code
+
+    def generate_improvements(self, func: Callable, code: str, num_improvements: int = 3, model: Optional[str] = None) -> List[Tuple[str, str]]:
         """
         Genera mejoras del código existente
 
         Fuerza estrategias radicalmente diferentes
+
+        NUEVO en Mejora 3: Aceptar modelo específico para diversidad cognitiva
         """
         func_name = func.__name__
+        model_to_use = model or self.model
 
         prompt = f"""Analiza esta función y genera {num_improvements} mejoras RADICALMENTE DIFERENTES:
 
@@ -288,7 +459,7 @@ etc...
 
 GENERA AHORA:"""
 
-        result = self.call_ollama(prompt)
+        result = self.call_ollama(prompt, model=model_to_use)
         improvements = self._parse_improvements(result, func_name)
 
         print(_colored(f"  ✓ Mejoras generadas: {len(improvements)}", Fore.GREEN))
@@ -452,22 +623,44 @@ class GödelEvolutionEngine:
         inferred_args = self.optimizer.infer_test_args(func)
 
         if inferred_args:
-            test_val = input(f"   Valor de prueba para benchmark [default: {inferred_args[0]}]: ").strip()
+            # NUEVO en Mejora 2: Pedir DOS valores - uno pequeño (corrección), uno grande (performance)
+            corr_val = input(f"   Valor pequeño para validar corrección [default: {inferred_args[0]}]: ").strip()
             try:
-                # Intenta reemplazar solo el primer argumento
-                test_args = [int(test_val)] + inferred_args[1:]
+                correctness_args = [int(corr_val)] + inferred_args[1:]
             except:
-                test_args = inferred_args
+                correctness_args = inferred_args
+
+            perf_val = input(f"   Valor grande para medir performance [default: {inferred_args[0]*3}]: ").strip()
+            try:
+                performance_args = [int(perf_val)] + inferred_args[1:]
+            except:
+                performance_args = [inferred_args[0]*3] + inferred_args[1:]
         else:
             # Función sin parámetros
             print("   ℹ️  Función sin parámetros (se ejecutará sin argumentos)")
-            test_args = []
+            correctness_args = []
+            performance_args = []
 
-        print(f"\n⏱️  Midiendo rendimiento baseline...")
-        baseline_time = self.optimizer.benchmark(func, test_args)
+        print(f"\n⏱️  Midiendo rendimiento baseline con valor de performance...")
+        baseline_time = self.optimizer.benchmark(func, performance_args)
         project.set_baseline(baseline_time)
-        project.benchmark["test_cases"] = test_args
+        project.benchmark["correctness_inputs"] = correctness_args
+        project.benchmark["performance_inputs"] = performance_args
         project.save_benchmark()
+
+        # NUEVO en v3: Generar tests automáticos en Gen 0 (INMUTABLES)
+        print(f"\n🧪 Generando tests automáticos (esto define el contrato)...")
+        tests_code = self.optimizer.generate_tests(func_name, code, description)
+        if tests_code:
+            project.save_tests(tests_code)
+            # Validar que los tests pasen en la función original
+            tests_ok, tests_msg = TestRunner.run_tests(tests_code, code, func_name)
+            if tests_ok:
+                print(_colored(f"  {tests_msg}", Fore.GREEN))
+            else:
+                print(_colored(f"  {tests_msg}", Fore.YELLOW))
+        else:
+            print(_colored("  ⚠️  No se generaron tests", Fore.YELLOW))
 
         print(f"\n{_colored('✓ Proyecto creado:', Fore.GREEN)} {_colored(project_name, Fore.GREEN + Style.BRIGHT)}")
         print(f"  {_colored('Baseline:', Fore.YELLOW)} {_colored(f'{baseline_time*1000:.4f} ms', Fore.CYAN)}")
@@ -518,47 +711,76 @@ class GödelEvolutionEngine:
         func_name = list(namespace.keys())[-1]  # Última función definida
         current_func = namespace[func_name]
 
-        # Obtener test_args del benchmark, pero verificar si son válidos
-        test_args = project.benchmark.get("test_cases", [])
+        # NUEVO en Mejora 2: Separar correctness_inputs (validación) y performance_inputs (benchmark)
+        correctness_args = project.benchmark.get("correctness_inputs", [])
+        performance_args = project.benchmark.get("performance_inputs", [])
 
-        # Validar que los test_args sean compatibles con la función
+        # Backward compatibility
+        if not correctness_args and not performance_args:
+            legacy_test_cases = project.benchmark.get("test_cases", [])
+            correctness_args = legacy_test_cases
+            performance_args = legacy_test_cases
+
+        # Validar que los argumentos sean compatibles con la función
         sig = inspect.signature(current_func)
         num_params = len([p for p in sig.parameters.values() if p.name not in ('self', 'cls')])
 
-        if num_params == 0 and test_args:
-            # Función no toma argumentos pero tenemos test_args guardados
-            print(_colored("ℹ️  Función sin parámetros (ignorando test_args previos)", Fore.YELLOW))
-            test_args = []
+        if num_params == 0 and (correctness_args or performance_args):
+            # Función no toma argumentos pero tenemos args guardados
+            print(_colored("ℹ️  Función sin parámetros (ignorando args previos)", Fore.YELLOW))
+            correctness_args = []
+            performance_args = []
 
         try:
-            baseline_result = current_func(*test_args)
+            baseline_result = current_func(*correctness_args)
         except TypeError as e:
-            print(_colored(f"❌ Error al ejecutar función: {e}", Fore.RED))
+            print(_colored(f"❌ Error de tipo: {e}", Fore.RED))
             # Intentar sin argumentos
             try:
                 baseline_result = current_func()
-                test_args = []
+                correctness_args = []
+                performance_args = []
                 print(_colored("✓ Usando función sin argumentos", Fore.YELLOW))
-            except:
-                print(_colored("❌ No se pudo ejecutar la función", Fore.RED))
+            except Exception as e2:
+                print(_colored(f"❌ No se pudo ejecutar la función: {e2}", Fore.RED))
                 return
+        except Exception as e:
+            # Cualquier otro error de ejecución - pero seguimos intentando mejorar
+            print(_colored(f"⚠️  Error ejecutando función base: {str(e)[:60]}", Fore.YELLOW))
+            print(_colored("   Continuando con evolución (las mejoras podrían arreglarlo)...", Fore.YELLOW))
+            baseline_result = None  # Marcar como no validable por ahora
+            correctness_args = []
+            performance_args = []
 
-        current_time = self.optimizer.benchmark(current_func, test_args)
+        # Medir con performance_args (los grandes)
+        current_time = self.optimizer.benchmark(current_func, performance_args)
+
+        # NUEVO en v3: Cargar tests (si existen)
+        tests_code = project.get_tests()
+        has_tests = project.has_tests()
 
         print(f"\n{_colored('='*70, Fore.CYAN)}")
         print(_colored(f"EVOLUCIÓN: {project.name}", Fore.MAGENTA + Style.BRIGHT))
         print(f"{_colored('='*70, Fore.CYAN)}")
         print(f"Función: {_colored(f'{func_name}()', Fore.CYAN)}")
         print(f"Tiempo actual: {_colored(f'{current_time*1000:.4f} ms', Fore.YELLOW)}")
+        if has_tests:
+            print(f"Tests: {_colored('✓ Presente (Ley Suprema)', Fore.GREEN)}")
+        else:
+            print(f"Tests: {_colored('✗ No hay tests', Fore.YELLOW)}")
 
         for gen in range(1, max_generations + 1):
-            print(f"\n{_colored(f'[GEN {gen}]', Fore.MAGENTA + Style.BRIGHT)} Generando mejoras...")
+            # NUEVO en Mejora 3: Obtener modelo de scheduler para esta generación
+            gen_model = self.optimizer.get_model_for_generation(gen)
+
+            print(f"\n{_colored(f'[GEN {gen}]', Fore.MAGENTA + Style.BRIGHT)} Generando mejoras con {_colored(gen_model, Fore.CYAN)}...")
             print(_colored("-" * 70, Fore.CYAN))
 
             improvements = self.optimizer.generate_improvements(
                 current_func,
                 current_code,
-                num_improvements=3
+                num_improvements=3,
+                model=gen_model  # NUEVO en Mejora 3: pasar modelo específico
             )
 
             if not improvements:
@@ -574,40 +796,61 @@ class GödelEvolutionEngine:
                     exec(code, namespace)
                     improved_func = namespace[func_name]
 
-                    # Medir
-                    improved_time = self.optimizer.benchmark(improved_func, test_args)
+                    # NUEVO en v3: VALIDACIÓN DE TESTS (Ley Suprema)
+                    tests_passed = True
+                    tests_msg = ""
 
-                    # Validar resultado
+                    if has_tests and tests_code:
+                        tests_passed, tests_msg = TestRunner.run_tests(tests_code, code, func_name)
+
+                        # Si los tests no pasan, rechazar la mejora
+                        if not tests_passed:
+                            print(f"  ├─ {name}: {_colored('✗ TESTS FALLARON', Fore.RED)} - {_colored(tests_msg.split(':')[0], Fore.RED)}")
+                            continue
+
+                    # NUEVO en Mejora 2: Validar resultado con correctness_args (pequeños)
                     try:
-                        improved_result = improved_func(*test_args)
-                    except:
-                        improved_result = None
+                        improved_result = improved_func(*correctness_args)
+                    except Exception as exec_error:
+                        # Si la mejora falla en ejecución, marcar como ERROR pero continuar
+                        print(f"  ├─ {name}: {_colored('✗ ERROR EN EJECUCIÓN', Fore.RED)} ({str(exec_error)[:30]})")
+                        continue
 
-                    if improved_result == baseline_result:
-                        improvement_pct = ((current_time - improved_time) / current_time) * 100
-                        if improved_time < current_time:
-                            status = _colored("✓ MEJOR", Fore.GREEN)
-                            time_color = Fore.GREEN
-                        else:
-                            status = _colored("✗", Fore.YELLOW)
-                            time_color = Fore.YELLOW
-
-                        print(f"  ├─ {name}: {_colored(f'{improved_time*1000:.4f} ms', time_color)} ({_colored(f'{improvement_pct:+.1f}%', Fore.CYAN)}) {status}")
-
-                        if improved_time < gen_best_time:
-                            gen_best_time = improved_time
-                            gen_best = (name, code, improved_time)
-
-                        if improved_time < current_time:
-                            current_time = improved_time
-                            current_code = code
-                            current_func = improved_func
-
-                    else:
+                    # Si baseline_result es None (función original con error), comparar cualquier mejora que funcione
+                    if baseline_result is not None and improved_result != baseline_result:
+                        # Si el resultado es diferente, rechazar
                         print(f"  ├─ {name}: {_colored('✗ INCORRECTO', Fore.RED)}")
+                        continue
+
+                    # Solo si la corrección es OK, medir performance con performance_args (grandes)
+                    improved_time = self.optimizer.benchmark(improved_func, performance_args)
+
+                    # Calcular mejora (evitar división por cero)
+                    if current_time > 0:
+                        improvement_pct = ((current_time - improved_time) / current_time) * 100
+                    else:
+                        improvement_pct = 0
+
+                    if improved_time < current_time or current_time == float('inf'):
+                        status = _colored("✓ MEJOR", Fore.GREEN)
+                        time_color = Fore.GREEN
+                    else:
+                        status = _colored("✗", Fore.YELLOW)
+                        time_color = Fore.YELLOW
+
+                    print(f"  ├─ {name}: {_colored(f'{improved_time*1000:.4f} ms', time_color)} ({_colored(f'{improvement_pct:+.1f}%', Fore.CYAN)}) {status}")
+
+                    if improved_time < gen_best_time:
+                        gen_best_time = improved_time
+                        gen_best = (name, code, improved_time)
+
+                    if improved_time < current_time:
+                        current_time = improved_time
+                        current_code = code
+                        current_func = improved_func
 
                 except Exception as e:
-                    print(f"  ├─ {name}: {_colored('✗ ERROR', Fore.RED)}")
+                    print(f"  ├─ {name}: {_colored('✗ ERROR', Fore.RED)} ({str(e)[:40]})")
 
             # Guardar mejor de la generación
             if gen_best:
@@ -615,7 +858,8 @@ class GödelEvolutionEngine:
                 project.save_code(code, name, gen, is_best=True)
                 improvement = ((project.benchmark["baseline_time_ms"] - time_val*1000)
                               / project.benchmark["baseline_time_ms"]) * 100
-                project.update_generation(gen, name, time_val, improvement)
+                # NUEVO en Mejora 3: Guardar modelo usado en esta generación
+                project.update_generation(gen, name, time_val, improvement, model=gen_model)
 
                 # Mostrar código ganador
                 print(f"\n  {_colored(f'[GEN {gen} GANADOR]', Fore.GREEN + Style.BRIGHT)} {_colored(name, Fore.GREEN)}: {_colored(f'{time_val*1000:.4f} ms', Fore.CYAN)}")
@@ -642,6 +886,31 @@ class GödelEvolutionEngine:
         print(f"{_colored('Generaciones:', Fore.YELLOW)} {_colored(str(num_generations), Fore.CYAN)}")
         print(f"\n📁 {_colored('Ver detalles:', Fore.YELLOW)} {_colored(str(project.project_dir), Fore.CYAN)}")
 
+        # NUEVO en Mejora 4 & 5: Generar gráficas y dashboard automáticamente
+        if HAS_GRAPHS and num_generations > 0:
+            print(f"\n{_colored('='*70, Fore.CYAN)}")
+            print(_colored("GENERANDO OBSERVABILIDAD", Fore.CYAN + Style.BRIGHT))
+            print(f"{_colored('='*70, Fore.CYAN)}")
+
+            # Generar gráficas
+            graph_gen = GraphGenerator(project.project_dir)
+            if graph_gen.generate_graphs():
+                print(_colored("  ✓ Gráficas generadas", Fore.GREEN))
+            else:
+                print(_colored("  ⚠️  Error generando gráficas", Fore.YELLOW))
+
+            # Generar dashboard
+            dashboard_gen = DashboardGenerator(project.project_dir)
+            dashboard_path = dashboard_gen.generate_dashboard()
+            if dashboard_path:
+                print(_colored(f"  ✓ Dashboard creado: dashboard.html", Fore.GREEN))
+                print(f"\n{_colored('🌐 Abriendo dashboard en navegador...', Fore.CYAN)}")
+                webbrowser.open(f"file://{dashboard_path.absolute()}")
+            else:
+                print(_colored("  ⚠️  Error generando dashboard", Fore.YELLOW))
+        elif not HAS_GRAPHS:
+            print(_colored("\n⚠️  matplotlib no disponible (sin gráficas)", Fore.YELLOW))
+
 
 def _colored(text: str, color: str = "") -> str:
     """Aplica color si está disponible"""
@@ -655,9 +924,9 @@ def _print_header():
     header = f"""
 {_colored('', Fore.CYAN)}{_colored('╔', Fore.CYAN)}{'═'*68}{_colored('╗', Fore.CYAN)}
 {_colored('║', Fore.CYAN)}{' '*68}{_colored('║', Fore.CYAN)}
-{_colored('║', Fore.CYAN)}{_colored('  🚀  GÖDEL v2: EVOLUCIÓN INFINITA DE CÓDIGO  🚀', Fore.MAGENTA + Style.BRIGHT).center(68)}{_colored('║', Fore.CYAN)}
+{_colored('║', Fore.CYAN)}{_colored('  🚀  GÖDEL v3: EVOLUCIÓN INFINITA DE CÓDIGO  🚀', Fore.MAGENTA + Style.BRIGHT).center(68)}{_colored('║', Fore.CYAN)}
 {_colored('║', Fore.CYAN)}{' '*68}{_colored('║', Fore.CYAN)}
-{_colored('║', Fore.CYAN)}{_colored('"Hazme una función" → Crea → Optimiza ∞ (persistente)'.center(68), Fore.YELLOW)}{_colored('║', Fore.CYAN)}
+{_colored('║', Fore.CYAN)}{_colored('Tests Supremos + Separación Correctness/Performance'.center(68), Fore.YELLOW)}{_colored('║', Fore.CYAN)}
 {_colored('║', Fore.CYAN)}{' '*68}{_colored('║', Fore.CYAN)}
 {_colored('╚', Fore.CYAN)}{'═'*68}{_colored('╝', Fore.CYAN)}
 """
@@ -701,6 +970,8 @@ def main():
                     engine.evolve_project(project, max_gen)
             except Exception as e:
                 print(_colored(f"❌ Error: {e}", Fore.RED))
+                import traceback
+                traceback.print_exc()
 
         elif choice == "2":
             projects = engine.list_projects()
@@ -727,7 +998,12 @@ def main():
                 except:
                     max_gen = 2
 
-                engine.evolve_project(project, max_gen)
+                try:
+                    engine.evolve_project(project, max_gen)
+                except Exception as e:
+                    print(_colored(f"❌ Error: {e}", Fore.RED))
+                    import traceback
+                    traceback.print_exc()
 
         elif choice == "3":
             print(f"\n{_colored('👋 ¡Hasta pronto!', Fore.GREEN + Style.BRIGHT)}")

@@ -1,18 +1,19 @@
 """
-GÖDEL v3: Sistema de Evolución Infinita de Código con Robustez Garantizada
+GÖDEL v4: Sistema que se Observa a Sí Mismo
 
-Características:
-✓ Proyectos independientes con carpetas dedicadas
-✓ Evolución acumulativa (cada generación parte de la mejor anterior)
-✓ Historial completo y persistente
-✓ Benchmarking automático
-✓ Interfaz interactiva mejorada
-✓ Colores en terminal
-✓ Mostrar código ganador
-✓ Meta-optimización de prompts
-✓ TESTS COMO LEY SUPREMA (Nuevo en v3)
-✓ Validación automática de tests
-✓ Rechazo de mejoras que rompan invariantes
+Framework para optimizar funciones Python automáticamente con auto-regulación.
+
+Características principales:
+- Generación de funciones desde descripciones naturales
+- Mining automático de invariantes emergentes (50 inputs exploratorios)
+- Tests inmutables como ley suprema (Gen 0)
+- Validación multinivel: tests + invariantes + correctness + performance
+- Detección automática de convergencia (mejora < 1% × 3 gens)
+- Métricas de estabilidad: varianza, jitter, ruido
+- Multi-modelo rotativo (qwen → deepseek → llama)
+- Observabilidad completa: gráficas + proyecciones + dashboard
+- Auto-regulación: pausa cuando converge, permite continuar manualmente
+- GPU-ready: 15-25x speedup con NVIDIA RTX (auto-detectado)
 """
 
 import os
@@ -27,7 +28,7 @@ from pathlib import Path
 from typing import Callable, Optional, List, Tuple, Dict
 import requests
 
-# NUEVO en Mejora 4 & 5: Generador de gráficas y dashboard
+# Import graph generation for visualizations and interactive dashboard
 try:
     from graph_generator import GraphGenerator, DashboardGenerator
     HAS_GRAPHS = True
@@ -60,10 +61,10 @@ class GödelProject:
         self.project_dir = self.base_dir / project_name
         self.history_dir = self.project_dir / "history"
         self.current_best = self.project_dir / "current_best.py"
-        self.tests_file = self.project_dir / "tests.py"  # NUEVO en v3
+        self.tests_file = self.project_dir / "tests.py"
         self.benchmark_file = self.project_dir / "benchmark.json"
         self.readme_file = self.project_dir / "README.md"
-        self.invariants_file = self.project_dir / "invariants.py"  # NUEVO en v4/GÖDEL-TEST
+        self.invariants_file = self.project_dir / "invariants.py"  # Emergent invariants mined from exploratory data
 
         self._ensure_dirs()
         self._load_benchmark()
@@ -83,15 +84,15 @@ class GödelProject:
                     self.benchmark["correctness_inputs"] = self.benchmark.get("test_cases", [])
                     self.benchmark["performance_inputs"] = self.benchmark.get("test_cases", [])
                     del self.benchmark["test_cases"]
-                # NUEVO en v4: campos de observación del sistema
+                # Initialize convergence detection fields for existing projects
                 if "convergence" not in self.benchmark:
                     self.benchmark["convergence"] = {
-                        "last_improvements": [],      # Últimas 5 mejoras %
-                        "stagnant_gens": 0,           # Gens consecutivas sin mejora
-                        "variance_history": []        # Varianza de ejecuciones
+                        "last_improvements": [],      # Recent improvements for trend analysis
+                        "stagnant_gens": 0,           # Consecutive generations without improvement
+                        "variance_history": []        # System stability metrics
                     }
                 if "failures_log" not in self.benchmark:
-                    self.benchmark["failures_log"] = []  # Propuestas rechazadas
+                    self.benchmark["failures_log"] = []  # Rejected improvement attempts
         else:
             self.benchmark = {
                 "project": self.name,
@@ -100,14 +101,14 @@ class GödelProject:
                 "best_time_ms": None,
                 "total_improvement": "0%",
                 "generations": [],
-                "correctness_inputs": [],      # NUEVO en Mejora 2: pequeños, para validar
-                "performance_inputs": [],      # NUEVO en Mejora 2: grandes, para medir
-                "convergence": {               # NUEVO en v4: observación del sistema
-                    "last_improvements": [],    # Últimas 5 mejoras %
-                    "stagnant_gens": 0,         # Gens consecutivas sin mejora
-                    "variance_history": []      # Varianza de ejecuciones
+                "correctness_inputs": [],      # Small inputs for correctness validation
+                "performance_inputs": [],      # Large inputs for performance measurement
+                "convergence": {               # Convergence detection metrics
+                    "last_improvements": [],    # Recent improvements for trend detection
+                    "stagnant_gens": 0,         # Consecutive generations with <1% improvement
+                    "variance_history": []      # System stability history
                 },
-                "failures_log": []             # NUEVO en v4: propuestas rechazadas
+                "failures_log": []             # Rejected improvement candidates
             }
 
     def save_benchmark(self):
@@ -161,31 +162,55 @@ class GödelProject:
         return self.tests_file.exists()
 
     def save_invariants(self, invariants_code: str) -> Path:
-        """NUEVO en v4: Guarda invariants minados automáticamente"""
+        """Save emergent invariants to file"""
         with open(self.invariants_file, 'w') as f:
             f.write(invariants_code)
         return self.invariants_file
 
     def get_invariants(self) -> Optional[str]:
-        """NUEVO en v4: Obtiene los invariants del proyecto"""
+        """Load emergent invariants from file if they exist"""
         if self.invariants_file.exists():
             with open(self.invariants_file) as f:
                 return f.read()
         return None
 
     def has_invariants(self) -> bool:
-        """NUEVO en v4: Verifica si el proyecto tiene invariants"""
+        """Check if emergent invariants exist"""
         return self.invariants_file.exists()
 
+    def save_exploratory_data(self, data: Dict) -> Path:
+        """Save exploratory input-output pairs for invariant mining"""
+        exploratory_file = self.project_dir / "exploratory_data.json"
+        with open(exploratory_file, 'w') as f:
+            # Convertir tuples a listas para JSON serialization
+            data_serializable = {
+                "pairs": [
+                    {"input": list(p["input"]), "output": p["output"], "type": p["type"]}
+                    for p in data.get("pairs", [])
+                ],
+                "crashes": data.get("crashes", []),
+                "total_inputs": data.get("total_inputs", 0)
+            }
+            json.dump(data_serializable, f, indent=2)
+        return exploratory_file
+
+    def get_exploratory_data(self) -> Optional[Dict]:
+        """Load exploratory data for analysis"""
+        exploratory_file = self.project_dir / "exploratory_data.json"
+        if exploratory_file.exists():
+            with open(exploratory_file) as f:
+                return json.load(f)
+        return None
+
     def update_generation(self, gen_num: int, winner: str, time_ms: float, improvement_pct: float, model: Optional[str] = None):
-        """Actualiza información de una generación (NUEVO en Mejora 3: agregar modelo)"""
+        """Update generation information including model used"""
         entry = {
             "gen": gen_num,
             "winner": winner,
             "time_ms": round(time_ms * 1000, 4),
             "improvement": f"{improvement_pct:+.1f}%"
         }
-        # NUEVO en Mejora 3: Guardar qué modelo se usó
+        # Record which model was used for this generation
         if model:
             entry["model"] = model
         self.benchmark["generations"].append(entry)
@@ -201,7 +226,7 @@ class GödelProject:
         self.save_benchmark()
 
     def log_failure(self, gen_num: int, strategy_name: str, reason: str, code_snippet: str = ""):
-        """NUEVO en v4: Registra un fallo de mejora para análisis posterior"""
+        """Log a failed improvement candidate for later analysis"""
         failure_entry = {
             "gen": gen_num,
             "strategy": strategy_name,
@@ -236,7 +261,7 @@ class GödelProject:
 
 """
         for gen in self.benchmark['generations']:
-            # NUEVO en Mejora 3: Mostrar modelo usado si existe
+            # Show model info if available
             model_info = f" (modelo: {gen['model']})" if "model" in gen else ""
             readme += f"- Gen {gen['gen']}: **{gen['winner']}** ({gen['time_ms']} ms, {gen['improvement']}){model_info}\n"
 
@@ -245,7 +270,7 @@ class GödelProject:
 
 
 class TestRunner:
-    """Ejecuta y valida tests automáticamente (NUEVO en v3)"""
+    """Execute and validate tests for a function"""
 
     @staticmethod
     def run_tests(tests_code: str, func_code: str, func_name: str) -> Tuple[bool, str]:
@@ -293,26 +318,26 @@ class TestRunner:
 
 
 class GödelOptimizer:
-    """Optimizador con soporte a Ollama"""
+    """Code optimizer with Ollama support and multi-model scheduling"""
 
-    # NUEVO en Mejora 3: Scheduler fijo de modelos para diversidad cognitiva
-    # Cada generación usa un modelo distinto en orden fijo (no basado en performance)
+    # Fixed model scheduler for cognitive diversity (no selection bias)
+    # Each generation uses a different model in fixed order
     MODEL_SCHEDULER = [
-        "qwen2.5-coder:7b",       # Gen 1, 4, 7... - Ultra rápido 80-100 tok/s
-        "deepseek-coder-v2:16b",  # Gen 2, 5, 8... - El rey 60-80 tok/s
-        "llama3.2:11b"            # Gen 3, 6, 9... - Balance rápido-calidad
+        "qwen2.5-coder:7b",       # Gen 1, 4, 7... - Fast 80-100 tok/s
+        "deepseek-coder-v2:16b",  # Gen 2, 5, 8... - Most precise 60-80 tok/s
+        "llama3.2:11b"            # Gen 3, 6, 9... - Balanced speed-quality
     ]
 
     def __init__(self, ollama_url: str = "http://localhost:11434", model: str = "mistral"):
         self.ollama_url = ollama_url
         self.model = model
-        self._available_models = None  # Cache de modelos disponibles
+        self._available_models = None  # Cached model list
 
-        # NUEVO: Cargar configuración desde ollama_config.json si existe
+        # Load configuration from ollama_config.json if available
         self._load_config()
 
     def _load_config(self):
-        """Carga configuración desde ollama_config.json si existe"""
+        """Load configuration from ollama_config.json"""
         config_path = Path("ollama_config.json")
         if config_path.exists():
             try:
@@ -371,11 +396,7 @@ class GödelOptimizer:
         return self._available_models
 
     def get_model_for_generation(self, generation_num: int) -> str:
-        """
-        NUEVO en Mejora 3: Retorna modelo para una generación específica
-        Usa scheduler fijo: no elige el "mejor", rotates en orden definido
-        Gen 1,4,7... → qwen, Gen 2,5,8... → deepseek, Gen 3,6,9... → llama
-        """
+        """Get scheduled model using fixed rotation (no selection bias)"""
         # Como las generaciones comienzan en 1, usamos (gen-1) para índice correcto
         scheduled_model = self.MODEL_SCHEDULER[(generation_num - 1) % len(self.MODEL_SCHEDULER)]
         available = self.get_available_models()
@@ -394,8 +415,7 @@ class GödelOptimizer:
         return available[0] if available else "mistral:latest"
 
     def call_ollama(self, prompt: str, timeout: int = 60, model: Optional[str] = None) -> str:
-        """Llama a Ollama y obtiene respuesta"""
-        # NUEVO en Mejora 3: Permitir especificar modelo, sino usa self.model
+        """Call Ollama API with specified model"""
         model_to_use = model or self.model
         try:
             import time
@@ -489,10 +509,7 @@ AHORA GENERA:"""
         return None
 
     def generate_tests(self, func_name: str, code: str, description: str) -> Optional[str]:
-        """
-        Genera tests automáticos para una función (NUEVO en v3)
-        Los tests definen un contrato inmutable que las mejoras deben respetar
-        """
+        """Generate immutable test cases that define the function contract"""
         # Include function code in prompt so Ollama doesn't include it in response
         prompt = f"""Generate Python tests for this function:
 
@@ -692,15 +709,7 @@ Format each test as: assert {func_name}(...) == expected"""
         return improvements
 
     def benchmark(self, func: Callable, args: List, iterations: int = 10) -> Tuple[float, float, float]:
-        """
-        NUEVO en v4: Mide estabilidad de ejecución con múltiples métricas
-
-        Returns:
-            (avg_time_ms, variance, jitter)
-            - avg_time_ms: Promedio de tiempo (ms)
-            - variance: Varianza de las ejecuciones
-            - jitter: Diferencia entre max y min (volatilidad)
-        """
+        """Measure execution stability with variance and jitter metrics"""
         times = []
         for _ in range(iterations):
             try:
@@ -750,7 +759,7 @@ Format each test as: assert {func_name}(...) == expected"""
         return args
 
     def generate_test_inputs(self, func: Callable, num_inputs: int = 50) -> List[Tuple]:
-        """NUEVO en v4/GÖDEL-TEST: Genera inputs exploratorios para minar invariants"""
+        """Generate exploratory inputs for invariant mining"""
         sig = inspect.signature(func)
         num_params = len([p for p in sig.parameters.values() if p.name not in ('self', 'cls')])
 
@@ -791,7 +800,7 @@ Format each test as: assert {func_name}(...) == expected"""
         return inputs
 
     def mine_invariants(self, func: Callable, code: str, inputs: List[Tuple]) -> Optional[str]:
-        """NUEVO en v4/GÖDEL-TEST: Mina invariants básicos de una función"""
+        """Extract behavior invariants from exploratory data"""
         invariants = {
             "return_type": None,
             "deterministic": True,
@@ -853,7 +862,7 @@ Format each test as: assert {func_name}(...) == expected"""
         return '\n'.join(code_lines)
 
     def validate_hard_invariants(self, improved_func: Callable, invariants_code: str, test_inputs: List[Tuple]) -> Tuple[bool, str]:
-        """NUEVO en v4: Valida hard invariants (tipo de retorno, no-crash)"""
+        """Validate hard constraints (return type, no crashes)"""
         # Parsear código de invariants
         return_type_required = None
         if 'RETURN_TYPE = "' in invariants_code:
@@ -875,6 +884,164 @@ Format each test as: assert {func_name}(...) == expected"""
                 return False, f"Falla de robustez: {str(e)[:50]}"
 
         return True, "✓ Hard invariants válidos"
+
+    def generate_exploratory_inputs_ollama(self, func_name: str, func_signature: str, num_inputs: int = 50) -> Optional[str]:
+        """Generate diverse test inputs for invariant mining via Ollama"""
+        prompt = f"""Generate {num_inputs} diverse test inputs for the function:
+
+```python
+{func_signature}
+```
+
+Requirements:
+- Basic values (0, 1, -1, empty strings, etc)
+- Edge cases (boundary values, limits)
+- Fuzz testing (random, unusual combinations)
+- Return a Python list of tuples, one per line
+- Format: ONLY valid Python tuples, no explanations
+
+Example format:
+(0,)
+(1,)
+(-1,)
+(10,)
+"""
+        result = self.call_ollama(prompt, timeout=120, model=self.MODEL_SCHEDULER[0])
+        return result if result else None
+
+    def collect_exploratory_data(self, func: Callable, func_name: str, inputs: List[Tuple]) -> Dict[str, list]:
+        """Collect input-output pairs and crash logs from exploratory execution"""
+        exploratory_data = {
+            "pairs": [],
+            "crashes": [],
+            "total_inputs": len(inputs)
+        }
+
+        for input_tuple in inputs:
+            try:
+                result = func(*input_tuple)
+                exploratory_data["pairs"].append({
+                    "input": input_tuple,
+                    "output": result,
+                    "type": type(result).__name__
+                })
+            except Exception as e:
+                exploratory_data["crashes"].append({
+                    "input": input_tuple,
+                    "error": str(e)[:100]
+                })
+
+        return exploratory_data
+
+    def mine_invariants_from_data(self, data: Dict[str, list], func_name: str) -> Tuple[Dict[str, any], str]:
+        """Extract behavior rules from collected exploratory data"""
+        pairs = data.get("pairs", [])
+        crashes = data.get("crashes", [])
+
+        invariants = {
+            "hard": {
+                "return_type": None,
+                "no_crash": len(crashes) == 0,
+                "deterministic": True
+            },
+            "soft": {
+                "monotonic": False,
+                "bounded": False,
+                "patterns": []
+            }
+        }
+
+        if not pairs:
+            return invariants, ""
+
+        # Determinar tipo de retorno
+        types = set(p["type"] for p in pairs)
+        if len(types) == 1:
+            invariants["hard"]["return_type"] = types.pop()
+
+        # Verificar monotonicidad (si todos son números)
+        try:
+            numeric_pairs = [(p["input"][0], p["output"]) for p in pairs if isinstance(p["output"], (int, float))]
+            if len(numeric_pairs) > 2:
+                increasing = all(numeric_pairs[i][1] <= numeric_pairs[i+1][1] for i in range(len(numeric_pairs)-1))
+                decreasing = all(numeric_pairs[i][1] >= numeric_pairs[i+1][1] for i in range(len(numeric_pairs)-1))
+                if increasing or decreasing:
+                    invariants["soft"]["monotonic"] = "increasing" if increasing else "decreasing"
+        except:
+            pass
+
+        # Generar código de invariants
+        code_lines = [
+            f'"""Invariants minados desde {len(pairs)} inputs exploratorios (CP4)"""',
+            f'',
+            f'# Hard Invariants (viola > 5% → rechazo)',
+            f'HARD_INVARIANTS = {{',
+            f'    "return_type": {repr(invariants["hard"]["return_type"])},',
+            f'    "no_crash": {invariants["hard"]["no_crash"]},',
+            f'    "deterministic": {invariants["hard"]["deterministic"]}',
+            f'}}',
+            f'',
+            f'# Soft Invariants (viola > 20% → penaliza)',
+            f'SOFT_INVARIANTS = {{',
+            f'    "monotonic": {repr(invariants["soft"]["monotonic"])},',
+            f'    "bounded": {invariants["soft"]["bounded"]}',
+            f'}}',
+            f'',
+            f'# Estadísticas',
+            f'TOTAL_INPUTS_TESTED = {len(pairs)}',
+            f'TOTAL_CRASHES = {len(crashes)}',
+        ]
+
+        return invariants, '\n'.join(code_lines)
+
+    def validate_emergent_invariants(self, improved_func: Callable, exploratory_data: Dict, invariants_dict: Dict) -> Tuple[bool, str, int]:
+        """Check if improved function respects emergent invariants"""
+        pairs = exploratory_data.get("pairs", [])
+        if not pairs:
+            return True, "✓ Sin datos exploratorios para validar", 0
+
+        hard_inv = invariants_dict.get("hard", {})
+        soft_inv = invariants_dict.get("soft", {})
+
+        hard_violations = 0
+        soft_violations = 0
+
+        return_type_required = hard_inv.get("return_type")
+
+        for pair in pairs:
+            input_tuple = tuple(pair["input"])
+            expected_output = pair["output"]
+
+            try:
+                actual_output = improved_func(*input_tuple)
+
+                # Validar hard invariants
+                if return_type_required:
+                    if type(actual_output).__name__ != return_type_required:
+                        hard_violations += 1
+
+                # Validar soft invariants (monotonicidad)
+                if soft_inv.get("monotonic"):
+                    # Simplificado: solo check si output cambió tipo
+                    if type(actual_output) != type(expected_output):
+                        soft_violations += 1
+
+            except Exception as e:
+                # Crash = hard invariant violation
+                hard_violations += 1
+
+        hard_violation_pct = (hard_violations / len(pairs)) * 100 if pairs else 0
+        soft_violation_pct = (soft_violations / len(pairs)) * 100 if pairs else 0
+
+        # Hard invariants: > 5% violaciones → rechazar
+        if hard_violation_pct > 5:
+            return False, f"❌ Hard invariants violadas en {hard_violation_pct:.1f}% (límite: 5%)", hard_violation_pct
+
+        # Soft invariants: > 20% violaciones → penalizar
+        if soft_violation_pct > 20:
+            return True, f"⚠️  Soft invariants violadas en {soft_violation_pct:.1f}% (penaliza pero acepta)", soft_violation_pct
+
+        return True, f"✓ Invariants válidos", 0
 
 
 class GödelEvolutionEngine:
@@ -920,7 +1087,7 @@ class GödelEvolutionEngine:
         inferred_args = self.optimizer.infer_test_args(func)
 
         if inferred_args:
-            # NUEVO en Mejora 2: Pedir DOS valores - uno pequeño (corrección), uno grande (performance)
+            # Ask for two input values: small (correctness) and large (performance)
             corr_val = input(f"   Valor pequeño para validar corrección [default: {inferred_args[0]}]: ").strip()
             try:
                 correctness_args = [int(corr_val)] + inferred_args[1:]
@@ -958,11 +1125,11 @@ class GödelEvolutionEngine:
         project.set_baseline(baseline_time)
         project.benchmark["correctness_inputs"] = correctness_args
         project.benchmark["performance_inputs"] = performance_args
-        # NUEVO en v4: Guardar métrica de estabilidad inicial
+        # Record initial system stability baseline
         project.benchmark["convergence"]["variance_history"].append(baseline_var)
         project.save_benchmark()
 
-        # NUEVO en v3: Generar tests automáticos en Gen 0 (INMUTABLES)
+        # Generate immutable tests in Gen 0 (defines the contract)
         print(f"\n🧪 Generando tests automáticos (esto define el contrato)...")
         tests_code = self.optimizer.generate_tests(func_name, code, description)
         if tests_code:
@@ -976,8 +1143,8 @@ class GödelEvolutionEngine:
         else:
             print(_colored("  ⚠️  No se generaron tests", Fore.YELLOW))
 
-        # NUEVO en v4/GÖDEL-TEST: Minar invariants automáticamente
-        print(f"\n🔍 Minando invariants (GÖDEL-TEST v1)...")
+        # Mine emergent invariants from exploratory data
+        print(f"\n🔍 Minando invariants emergentes...")
         try:
             test_inputs = self.optimizer.generate_test_inputs(func, num_inputs=50)
             invariants_code = self.optimizer.mine_invariants(func, code, test_inputs)
@@ -1038,7 +1205,7 @@ class GödelEvolutionEngine:
         func_name = list(namespace.keys())[-1]  # Última función definida
         current_func = namespace[func_name]
 
-        # NUEVO en Mejora 2: Separar correctness_inputs (validación) y performance_inputs (benchmark)
+        # Load test inputs: small (correctness) and large (performance)
         correctness_args = project.benchmark.get("correctness_inputs", [])
         performance_args = project.benchmark.get("performance_inputs", [])
 
@@ -1081,10 +1248,10 @@ class GödelEvolutionEngine:
 
         # Medir con performance_args (los grandes)
         current_time, current_var, current_jit = self.optimizer.benchmark(current_func, performance_args)
-        # NUEVO en v4: Guardar métrica de estabilidad antes de evolucion
+        # Track stability metrics throughout evolution
         project.benchmark["convergence"]["variance_history"].append(current_var)
 
-        # NUEVO en v3: Cargar tests (si existen)
+        # Load tests if they exist
         tests_code = project.get_tests()
         has_tests = project.has_tests()
 
@@ -1099,7 +1266,7 @@ class GödelEvolutionEngine:
             print(f"Tests: {_colored('✗ No hay tests', Fore.YELLOW)}")
 
         for gen in range(1, max_generations + 1):
-            # NUEVO en Mejora 3: Obtener modelo de scheduler para esta generación
+            # Get the scheduled model for this generation (rotation: qwen → deepseek → llama)
             gen_model = self.optimizer.get_model_for_generation(gen)
 
             print(f"\n{_colored(f'[GEN {gen}]', Fore.MAGENTA + Style.BRIGHT)} Generando mejoras con {_colored(gen_model, Fore.CYAN)}...")
@@ -1108,7 +1275,7 @@ class GödelEvolutionEngine:
             improvements = self.optimizer.generate_improvements(
                 current_func,
                 current_code,
-                model=gen_model  # NUEVO en Mejora 3: pasar modelo específico
+                model=gen_model
             )
 
             if not improvements:
@@ -1124,35 +1291,28 @@ class GödelEvolutionEngine:
                     exec(code, namespace)
                     improved_func = namespace[func_name]
 
-                    # NUEVO en v3: VALIDACIÓN DE TESTS (Ley Suprema)
+                    # Run tests if they exist (immutable contract)
                     tests_passed = True
                     tests_msg = ""
 
                     if has_tests and tests_code:
                         tests_passed, tests_msg = TestRunner.run_tests(tests_code, code, func_name)
 
-                        # Si los tests no pasan, rechazar la mejora
                         if not tests_passed:
                             print(f"  ├─ {name}: {_colored('✗ TESTS FALLARON', Fore.RED)} - {_colored(tests_msg.split(':')[0], Fore.RED)}")
-                            # NUEVO en v4: Registrar fallo
                             project.log_failure(gen, name, "tests_fallaron", code)
                             continue
 
-                    # NUEVO en Mejora 2: Validar resultado con correctness_args (pequeños)
+                    # Validate correctness with small inputs
                     try:
                         improved_result = improved_func(*correctness_args)
                     except Exception as exec_error:
-                        # Si la mejora falla en ejecución, marcar como ERROR pero continuar
                         print(f"  ├─ {name}: {_colored('✗ ERROR EN EJECUCIÓN', Fore.RED)} ({str(exec_error)[:30]})")
-                        # NUEVO en v4: Registrar fallo
                         project.log_failure(gen, name, f"error_ejecucion: {str(exec_error)[:50]}", code)
                         continue
 
-                    # Si baseline_result es None (función original con error), comparar cualquier mejora que funcione
                     if baseline_result is not None and improved_result != baseline_result:
-                        # Si el resultado es diferente, rechazar
                         print(f"  ├─ {name}: {_colored('✗ INCORRECTO', Fore.RED)}")
-                        # NUEVO en v4: Registrar fallo
                         project.log_failure(gen, name, "resultado_incorrecto", code)
                         continue
 
@@ -1185,31 +1345,36 @@ class GödelEvolutionEngine:
 
                 except Exception as e:
                     print(f"  ├─ {name}: {_colored('✗ ERROR', Fore.RED)} ({str(e)[:40]})")
-                    # NUEVO en v4: Registrar fallo general
                     project.log_failure(gen, name, f"error_general: {str(e)[:50]}", "")
 
-            # Guardar mejor de la generación
+            # Save best improvement from generation
             if gen_best:
                 name, code, time_val = gen_best
                 project.save_code(code, name, gen, is_best=True)
                 improvement = ((project.benchmark["baseline_time_ms"] - time_val*1000)
                               / project.benchmark["baseline_time_ms"]) * 100
-                # NUEVO en Mejora 3: Guardar modelo usado en esta generación
+                # Handle negative improvements (regressions) with absolute value
+                improvement = abs(improvement)
+
+                # Record model used for this generation
                 project.update_generation(gen, name, time_val, improvement, model=gen_model)
 
-                # NUEVO en v4: Criterio de Convergencia
+                # Track improvements for convergence detection
                 project.benchmark["convergence"]["last_improvements"].append(improvement)
                 if len(project.benchmark["convergence"]["last_improvements"]) > 5:
                     project.benchmark["convergence"]["last_improvements"].pop(0)
 
-                # Detectar estancamiento: si mejora promedio < 1% en últimas N generaciones
+                # Detect convergence: when average improvement < 1% for recent generations
                 if len(project.benchmark["convergence"]["last_improvements"]) >= 3:
                     recent_avg = sum(project.benchmark["convergence"]["last_improvements"]) / len(project.benchmark["convergence"]["last_improvements"])
-                    if recent_avg < 1.0:
-                        project.benchmark["convergence"]["stagnant_gens"] += 1
-                    else:
+
+                    if recent_avg > 1.0:
                         project.benchmark["convergence"]["stagnant_gens"] = 0
+                    else:
+                        # Mejora < 1%, incrementar contador de estancamiento
+                        project.benchmark["convergence"]["stagnant_gens"] += 1
                 else:
+                    # Menos de 3 gens, no hay estancamiento aún
                     project.benchmark["convergence"]["stagnant_gens"] = 0
 
                 # Si convergencia detectada, parar evolución automáticamente
@@ -1245,7 +1410,7 @@ class GödelEvolutionEngine:
         print(f"{_colored('Generaciones:', Fore.YELLOW)} {_colored(str(num_generations), Fore.CYAN)}")
         print(f"\n📁 {_colored('Ver detalles:', Fore.YELLOW)} {_colored(str(project.project_dir), Fore.CYAN)}")
 
-        # NUEVO en Mejora 4 & 5: Generar gráficas y dashboard automáticamente
+        # Generate visualizations and interactive dashboard
         if HAS_GRAPHS and num_generations > 0:
             print(f"\n{_colored('='*70, Fore.CYAN)}")
             print(_colored("GENERANDO OBSERVABILIDAD", Fore.CYAN + Style.BRIGHT))

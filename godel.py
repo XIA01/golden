@@ -734,16 +734,32 @@ Generate 3-5 simple tests:"""
 
         return improvements
 
-    def benchmark(self, func: Callable, args: List, iterations: int = 10) -> Tuple[float, float, float]:
-        """Measure execution stability with variance and jitter metrics"""
+    def benchmark(self, func: Callable, args: List, iterations: int = 10, timeout: int = 5) -> Tuple[float, float, float]:
+        """Measure execution stability with variance and jitter metrics (with timeout protection)"""
+        import threading
         times = []
+
         for _ in range(iterations):
-            try:
-                start = time.perf_counter()
-                func(*args)
-                end = time.perf_counter()
-                times.append((end - start) * 1000)  # Convertir a ms
-            except:
+            result_holder = {'time': None, 'done': False}
+
+            def exec_timed():
+                try:
+                    start = time.perf_counter()
+                    func(*args)
+                    end = time.perf_counter()
+                    result_holder['time'] = (end - start) * 1000
+                finally:
+                    result_holder['done'] = True
+
+            # Run with timeout to catch infinite loops
+            bench_thread = threading.Thread(target=exec_timed, daemon=True)
+            bench_thread.start()
+            bench_thread.join(timeout=timeout)
+
+            if result_holder['done'] and result_holder['time'] is not None:
+                times.append(result_holder['time'])
+            else:
+                # Timeout occurred, function has infinite loop
                 return float('inf'), float('inf'), float('inf')
 
         if not times:
@@ -1131,13 +1147,30 @@ class GödelEvolutionEngine:
             correctness_args = []
             performance_args = []
 
-        # VALIDAR que la función funciona con los argumentos inferidos
+        # VALIDAR que la función funciona con los argumentos inferidos (con timeout)
         print(f"\n⏱️  Validando argumentos...")
-        try:
-            test_result = func(*performance_args)
+        import threading
+        result_holder = {'success': False, 'result': None, 'error': None, 'done': False}
+
+        def execute_func():
+            try:
+                result_holder['result'] = func(*performance_args)
+                result_holder['success'] = True
+            except Exception as e:
+                result_holder['error'] = str(e)
+            finally:
+                result_holder['done'] = True
+
+        # Execute with 5-second timeout to catch infinite loops
+        exec_thread = threading.Thread(target=execute_func, daemon=True)
+        exec_thread.start()
+        exec_thread.join(timeout=5)
+
+        if result_holder['done'] and result_holder['success']:
             print(f"  ✓ Función ejecutable")
-        except Exception as e:
-            print(f"  ⚠️  Error ejecutando con argumentos inferidos: {e}")
+        else:
+            error_msg = result_holder['error'] if result_holder['error'] else "Timeout (posible loop infinito)"
+            print(f"  ⚠️  Error ejecutando: {error_msg}")
             print(f"\n  Los argumentos inferidos no funcionan. Necesitas especificar argumentos manualmente.")
             print(f"  Ejemplo: si la función espera 'particles' y 'dt', especifica:")
             print(f"    Valor pequeño: [[0,0], [1,1], [2,2]]  (lista de posiciones)")

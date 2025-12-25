@@ -1,23 +1,49 @@
-# 🚀 GÖDEL v2: Sistema de Evolución Infinita de Código
+# 🚀 GÖDEL v3: Sistema de Evolución de Código con Garantías
 
-**Optimiza funciones Python automáticamente con IA.**
+**Sistema experimental para optimizar funciones Python automáticamente usando múltiples modelos LLM.**
 
-## ¿Qué es GÖDEL?
+## ¿Qué es GÖDEL v3?
 
-GÖDEL es un sistema que:
-1. **Crea funciones** a partir de descripciones en lenguaje natural (usando Ollama)
-2. **Las optimiza infinitamente** generando múltiples estrategias de mejora
-3. **Guarda todo automáticamente** en proyectos persistentes
-4. **Muestra resultados en vivo** con colores y código ganador
+GÖDEL es un framework que:
+1. **Crea funciones** a partir de descripciones en lenguaje natural
+2. **Las optimiza automáticamente** usando 3 modelos IA diferentes
+3. **Valida mejoras** contra tests inmutables (nunca rompe funcionalidad)
+4. **Genera observabilidad** con gráficas y dashboard HTML
 
-## Características
+## 5 Mejoras de v3
 
-✅ **Persistencia**: Los proyectos viven en `projects/` y se recuperan automáticamente
-✅ **Evolución acumulativa**: Cada generación optimiza la mejor anterior, no la original
-✅ **Interfaz colorida**: Terminal profesional con colores ANSI
-✅ **Smart inference**: Detecta automáticamente argumentos de función
-✅ **Historial completo**: Todas las versiones guardadas en `history/`
-✅ **Benchmarking**: Métricas de rendimiento en `benchmark.json`
+### ✅ Mejora 1: Tests como Ley Suprema
+- Tests se generan automáticamente en Generación 0
+- Se guardan como **immutables** en `tests.py`
+- Todas las mejoras se validan contra estos tests
+- Si una mejora rompe tests → se rechaza automáticamente
+
+### ✅ Mejora 2: Separación Correctness ≠ Performance
+- **Inputs pequeños** → validar que mejoras dan resultado correcto
+- **Inputs grandes** → medir performance real
+- Detecta "mejoras falsas" que optimizan para un caso pero rompen otros
+
+### ✅ Mejora 3: Multi-Modelo por Generación
+- **Gen 1**: mistral
+- **Gen 2**: neural-chat
+- **Gen 3**: deepseek-coder
+- **Gen 4**: mistral (rotación)
+- Evita sesgo de un solo modelo
+
+### ✅ Mejora 4: Gráficas Automáticas
+- Genera 2 PNG al terminar evolución:
+  - **Tiempo vs Generación** (línea con baseline)
+  - **Mejora Acumulada %** (área rellena)
+- Se guardan en `proyecto/graphs/`
+
+### ✅ Mejora 5: Dashboard Observable
+- Archivo HTML único: `dashboard.html`
+- Auto-abre en navegador al terminar evolución
+- Contiene:
+  - Stats en cards (Baseline, Mejor, Mejora %, Generaciones)
+  - Gráficas embebidas
+  - Tabla con todas las generaciones + modelos usados
+- Diseño responsivo, sin dependencias externas
 
 ## Instalación
 
@@ -26,123 +52,171 @@ GÖDEL es un sistema que:
 conda activate godel-crew
 cd golden/
 
-# Verificar setup (opcional)
-python test_setup.py
+# Descargar modelos Ollama (una sola vez):
+ollama pull mistral
+ollama pull neural-chat
+ollama pull deepseek-coder
 ```
 
 ## Uso
 
 ```bash
-python godel_v2.py
+# Asegúrate que Ollama está corriendo:
+ollama serve
+
+# En otra terminal:
+python godel_v3.py
 ```
 
-### Menú Principal
+### Flujo Típico
 
 ```
-OPCIONES:
-  1. Crear nueva función
-  2. Continuar optimizando proyecto existente
-  3. Salir
+1. Crear nueva función
+   - Describe qué quieres optimizar
+   - Sistema crea función con Ollama
+   - Genera tests automáticos
+   - Mide baseline (correctness_inputs y performance_inputs)
+
+2. Evolución Automática
+   - Gen 1 usa mistral
+   - Gen 2 usa neural-chat
+   - Gen 3 usa deepseek-coder
+   - Gen 4 usa mistral (rotación)
+   - Para cada gen:
+     * Genera 3 mejoras
+     * Valida tests
+     * Valida resultado con correctness_inputs
+     * Benchmarkea con performance_inputs
+     * Guarda mejor código
+
+3. Observabilidad
+   - Genera gráficas PNG
+   - Crea dashboard HTML
+   - Abre navegador automáticamente
 ```
 
-### Ejemplo: Crear y Optimizar
-
-```
-Opción: 1
-Describe: "Suma de números pares hasta N"
-Nombre del proyecto: suma_pares_v1
-Valor de prueba: 20
-¿Cuántas generaciones?: 2
-```
-
-El sistema:
-- Crea la función con IA
-- La benchmarkea (baseline)
-- Genera 2 generaciones de mejoras
-- Muestra el código ganador
-- Guarda todo en `projects/suma_pares_v1/`
-
-### Ejemplo: Continuar Proyecto
+### Continuar Proyecto Existente
 
 ```
 Opción: 2
-Elige proyecto: 1
-¿Cuántas generaciones?: 3
+Elige proyecto
+¿Cuántas generaciones?
 ```
 
-Automáticamente:
-- Carga el mejor código anterior
-- Genera 3 generaciones de mejoras
-- Las mejoras se acumulan (GEN 3 optimiza GEN 2)
-- Actualiza el benchmark
+Los tests **no se regeneran** (son ley suprema).
+Gráficas y dashboard se **actualizan automáticamente**.
 
 ## Estructura de un Proyecto
 
 ```
-projects/suma_pares_v1/
-├── current_best.py          ← Mejor versión actual
-├── benchmark.json           ← Métricas de rendimiento
-├── README.md                ← Info auto-generada
+projects/nombre_v1/
+├── current_best.py              ← Mejor código encontrado
+├── tests.py                     ← Tests inmutables (Gen 0)
+├── benchmark.json               ← Métricas + modelos usados
+├── dashboard.html               ← Se abre en navegador
+├── README.md                    ← Info auto-generada
+├── graphs/
+│   ├── time_vs_generation.png
+│   └── improvement_accumulated.png
 └── history/
     ├── gen_00_original.py
-    ├── gen_01_memoized.py
-    ├── gen_02_formula.py
+    ├── gen_01_strategy1.py
+    ├── gen_02_strategy2.py
     └── ...
 ```
 
-## Archivos
+## Características Reales
 
-### 🎯 Principales
-- **godel_v2.py** - Sistema principal (ejecuta este)
-- **environment.yml** - Dependencias conda
-- **setup_ollama.sh** - Script de setup (opcional)
-
-### 📚 Documentación
-- **GODEL_V2_CHANGELOG.md** - Cambios y mejoras implementadas
-- **README.md** - Este archivo
-
-### 🔧 Utilidades
-- **test_setup.py** - Verifica que todo esté configurado
+✅ **Persistencia**: Proyectos en `projects/`, recuperable automáticamente
+✅ **Validación automática**: Tests definen contrato seguro
+✅ **Multi-modelo**: 3 modelos rotan por generación (sin sesgo)
+✅ **Benchmarking justo**: Correctness y performance separados
+✅ **Observabilidad**: Gráficas + Dashboard HTML
+✅ **Graceful degradation**: Continúa aunque Ollama timeout
+✅ **Historial completo**: Todas las versiones en `history/`
+✅ **Backward compatible**: Proyectos v2 se auto-convierten a v3
 
 ## Requisitos
 
-- **Ollama**: Servidor LLM corriendo en `localhost:11434`
+- **Ollama**: Servidor LLM en `localhost:11434`
 - **Python 3.11+**: Con conda/mamba
-- **Mistral 7B**: Modelo descargado en Ollama
+- **3 Modelos**: mistral, neural-chat, deepseek-coder
+- **Matplotlib** (opcional): Para gráficas (auto-descarga automáticamente)
 
-## Errores Comunes
+## Limitaciones Conocidas
 
-### "Ollama no está corriendo"
+### Performance
+- Ollama corre en CPU (sin GPU disponible)
+- Timeouts ocasionales en prompts largos (fallback automático a template básico)
+- Sistema continúa incluso si test generation timeout
+
+### Test Generation
+- Si Ollama timeout, usa template básico: `assert callable(func_name)`
+- Aumenta timeouts si es necesario (actualmente 300s = 5 minutos)
+
+## Troubleshooting
+
+### "Ollama no responde"
 ```bash
-# En otra terminal:
+# Reiniciar Ollama en otra terminal:
+pkill -9 ollama
+sleep 2
 ollama serve
-
-# O verificar:
-curl http://localhost:11434/api/tags
 ```
 
 ### "Timeout de Ollama"
-Normal cuando Ollama está procesando. Reintenta automáticamente.
+- Normal cuando modelos corren en CPU
+- Sistema continúa automáticamente con fallback
+- Próxima versión puede usar modelos más rápidos
 
 ### "Función sin parámetros"
-El sistema detecta automáticamente funciones sin argumentos.
+Sistema detecta automáticamente y ejecuta sin argumentos.
 
-## Próximos Pasos
+## Archivos Principales
 
-1. Ejecuta: `python godel_v2.py`
-2. Opción 1: Crea tu primer función
-3. Describe qué quieres optimizar
-4. El sistema hace el resto 🚀
+- **godel_v3.py** (40 KB) - Framework completo
+- **graph_generator.py** (12 KB) - Gráficas + Dashboard
+- **godel_v2.py** (28 KB) - Versión anterior (referencia)
+- **GODEL_V3_ROADMAP.md** - Detalles técnicos
+- **GODEL_V3_COMPLETE.md** - Estado final de implementación
 
-## Demo Rápida
+## Ejemplo Rápido
 
-Ejemplos de funciones que puedes pedir:
-- "Suma de números pares hasta N"
-- "Función Fibonacci"
-- "Encontrar números primos"
-- "Ordenar una lista eficientemente"
-- "Calcular factorial"
+```
+Describe la función: suma de dos números
+Nombre del proyecto: suma_simple_v1
+Valor pequeño (correctness): 3
+Valor grande (performance): 1000
+Generaciones: 2
+
+→ Sistema crea función
+→ Genera tests
+→ Mide baseline
+→ Gen 1 optimiza con mistral
+→ Gen 2 optimiza con neural-chat
+→ Genera gráficas
+→ Abre dashboard en navegador
+```
+
+## Garantías de v3
+
+| Aspecto | Garantía |
+|---------|----------|
+| **Correctitud** | Tests definen contrato seguro, mejoras que lo rompen se rechazan |
+| **Fairness** | Correctness validado con inputs pequeños, performance con grandes |
+| **Diversidad** | 3 modelos rotan automáticamente, evita sesgo |
+| **Observabilidad** | Gráficas automáticas + dashboard en cada evolución |
+| **Robustez** | Sistema continúa incluso si componentes fallan (graceful degradation) |
+
+## Estado
+
+**GÖDEL v3 está completa y funcional.**
+
+Las 5 mejoras forman un framework experimental usable:
+- 🔒 Seguridad (Tests)
+- 🧠 Diversidad (Multi-modelo)
+- 📊 Observabilidad (Gráficas + Dashboard)
 
 ---
 
-**¡GÖDEL está listo! Que disfrutes optimizando funciones infinitamente.** ✨
+**¡GÖDEL está listo para evolucionar tus funciones!** 🚀

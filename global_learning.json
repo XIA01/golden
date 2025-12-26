@@ -1,0 +1,776 @@
+{
+  "version": "5.0",
+  "created": "2025-12-25T15:22:03.441016",
+  "last_updated": "2025-12-26T08:17:20.214583",
+  "total_healing_attempts": 85,
+  "total_successful_heals": 7,
+  "success_rate": "8.2%",
+  "model_performance": {
+    "qwen2.5-coder:7b": {
+      "total_attempts": 35,
+      "successful_heals": 4,
+      "failed_heals": 31,
+      "success_rate": "11.4%",
+      "common_error_types": {
+        "logic_error": {
+          "count": 5,
+          "healed": 1
+        },
+        "type_mismatch": {
+          "count": 12,
+          "healed": 0
+        },
+        "unknown": {
+          "count": 18,
+          "healed": 3
+        }
+      },
+      "avg_healing_time_seconds": 1.3773067593574524
+    },
+    "deepseek-coder-v2:16b": {
+      "total_attempts": 50,
+      "successful_heals": 3,
+      "failed_heals": 47,
+      "success_rate": "6.0%",
+      "common_error_types": {
+        "recursion_error": {
+          "count": 1,
+          "healed": 1
+        },
+        "unknown": {
+          "count": 28,
+          "healed": 2
+        },
+        "type_mismatch": {
+          "count": 18,
+          "healed": 0
+        },
+        "logic_error": {
+          "count": 3,
+          "healed": 0
+        }
+      },
+      "avg_healing_time_seconds": 2.0673742930094403
+    }
+  },
+  "error_patterns": {
+    "type_mismatch": {
+      "total_occurrences": 30,
+      "total_healed": 0,
+      "common_hints": [
+        "check function signature",
+        "verify return type"
+      ],
+      "effective_strategies": []
+    },
+    "recursion_error": {
+      "total_occurrences": 1,
+      "total_healed": 1,
+      "common_hints": [
+        "convert to iterative",
+        "add base case"
+      ],
+      "effective_strategies": []
+    },
+    "precision_error": {
+      "total_occurrences": 0,
+      "total_healed": 0,
+      "common_hints": [
+        "use math.isclose",
+        "round appropriately"
+      ],
+      "effective_strategies": []
+    },
+    "logic_error": {
+      "total_occurrences": 8,
+      "total_healed": 1,
+      "common_hints": [
+        "review algorithm logic",
+        "check boundary conditions"
+      ],
+      "effective_strategies": []
+    }
+  },
+  "healing_history": [
+    {
+      "timestamp": "2025-12-25T15:22:03.441036",
+      "project": "test_learning_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "logic_error",
+      "healing_attempts": 1,
+      "outcome": "success"
+    },
+    {
+      "timestamp": "2025-12-25T15:22:03.441453",
+      "project": "test_learning_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "recursion_error",
+      "healing_attempts": 2,
+      "outcome": "success"
+    },
+    {
+      "timestamp": "2025-12-25T15:22:03.441807",
+      "project": "test_learning_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:49:26.982185",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:49:50.517942",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:50:23.486450",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:51:07.434121",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:51:20.267589",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:51:32.008140",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:52:02.289344",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:52:29.099743",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:52:40.992191",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:56:00.464783",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:56:12.555006",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:56:46.612532",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:57:21.191803",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:57:44.492622",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:57:56.976879",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:58:26.007870",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:58:36.628265",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T15:58:58.803768",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:04:05.076543",
+      "project": "strassen_multiply_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:04:17.475797",
+      "project": "strassen_multiply_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:04:29.973343",
+      "project": "strassen_multiply_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:05:01.497906",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:05:13.157899",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:05:41.491684",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:06:04.248732",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:06:15.011326",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:08:41.925783",
+      "project": "strassen_multiply_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:09:00.290378",
+      "project": "strassen_multiply_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "logic_error",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:09:09.184263",
+      "project": "strassen_multiply_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:10:06.897488",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:10:29.962566",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:10:41.248463",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:12:15.277066",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:12:25.333683",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:14:42.272635",
+      "project": "strassen_multiply_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:14:58.824022",
+      "project": "strassen_multiply_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:15:08.457561",
+      "project": "strassen_multiply_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:15:40.092276",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:15:52.270937",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:16:04.654419",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:16:48.785988",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "logic_error",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:17:22.226396",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:17:54.477222",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:45:48.685135",
+      "project": "strassen_multiply_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:46:19.413920",
+      "project": "strassen_multiply_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:46:40.413637",
+      "project": "strassen_multiply_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:47:23.100067",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:47:47.108395",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:48:08.988496",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:48:51.819455",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:49:16.792863",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T16:49:38.213433",
+      "project": "strassen_multiply_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T19:11:09.457771",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T19:11:44.887290",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T19:12:29.182989",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T19:12:58.327227",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T19:13:23.746761",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T19:14:05.067713",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T19:14:31.931991",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T19:14:56.513213",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T19:15:53.263664",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T19:16:04.084247",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-25T19:16:37.283378",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-26T07:22:48.892419",
+      "project": "sum_non_prime_even_numbers_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 1,
+      "outcome": "success"
+    },
+    {
+      "timestamp": "2025-12-26T07:23:07.483266",
+      "project": "sum_non_prime_even_numbers_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "logic_error",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-26T07:25:32.280174",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "success"
+    },
+    {
+      "timestamp": "2025-12-26T07:25:42.784408",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-26T07:26:37.715144",
+      "project": "runge_kutta_4_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-26T07:27:10.548082",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-26T07:27:22.941892",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-26T07:27:35.090842",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-26T07:28:05.628447",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-26T07:28:18.648359",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-26T07:28:30.658844",
+      "project": "runge_kutta_4_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "type_mismatch",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-26T07:33:06.241346",
+      "project": "sum_non_prime_even_numbers_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-26T07:36:39.520980",
+      "project": "sum_non_prime_even_numbers_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "unknown",
+      "healing_attempts": 1,
+      "outcome": "success"
+    },
+    {
+      "timestamp": "2025-12-26T07:36:44.301126",
+      "project": "sum_non_prime_even_numbers_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "logic_error",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-26T08:08:53.023285",
+      "project": "calculate_days_until_next_world_cup_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 1,
+      "outcome": "success"
+    },
+    {
+      "timestamp": "2025-12-26T08:09:00.438933",
+      "project": "calculate_days_until_next_world_cup_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "unknown",
+      "healing_attempts": 1,
+      "outcome": "success"
+    },
+    {
+      "timestamp": "2025-12-26T08:17:03.337689",
+      "project": "calculate_days_until_next_world_cup_v1",
+      "model": "qwen2.5-coder:7b",
+      "error_category": "logic_error",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-26T08:17:12.915833",
+      "project": "calculate_days_until_next_world_cup_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "logic_error",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    },
+    {
+      "timestamp": "2025-12-26T08:17:20.214581",
+      "project": "calculate_days_until_next_world_cup_v1",
+      "model": "deepseek-coder-v2:16b",
+      "error_category": "logic_error",
+      "healing_attempts": 3,
+      "outcome": "failure"
+    }
+  ]
+}

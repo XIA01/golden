@@ -1,42 +1,108 @@
-# 🚀 GÖDEL v4: Sistema que se Observa a Sí Mismo
+# 🚀 GÖDEL v5: Autocuración y Refinamiento Recursivo (PARR)
 
-**Framework experimental que optimiza funciones Python automáticamente y se auto-regula mediante convergencia emergente.**
+**Framework que optimiza funciones Python automáticamente, se auto-regula mediante convergencia emergente, y se auto-cura cuando genera código fallido.**
 
-## ¿Qué es GÖDEL v4?
+## ¿Qué es GÖDEL v5?
 
 GÖDEL es un framework que:
 1. **Crea funciones** a partir de descripciones en lenguaje natural
 2. **Las optimiza automáticamente** usando 3 modelos IA diferentes
 3. **Valida mejoras** contra tests inmutables y reglas de comportamiento emergentes
 4. **Se observa a sí mismo** y decide automáticamente cuándo parar de evolucionar
-5. **Genera observabilidad** completa con convergencia, proyecciones y métricas de estabilidad
+5. **Se auto-cura cuando falla**: El modelo que generó código erróneo debe arreglarlo (accountability)
+6. **Aprende de sus errores**: Meta-learning global que mejora con cada project
+7. **Genera observabilidad** completa con convergencia, proyecciones y métricas de estabilidad
 
-## 7 Características de v4
+## 🏥 El Protocolo PARR (v5 - Novedoso)
 
-### ✅ 1. Tests como Ley Suprema
+### 4 Fases de Autocuración por Error
+
+Cuando código generado falla, GÖDEL ejecuta el **Protocolo de Autocuración y Refinamiento Recursivo (PARR)**:
+
+1. **Intento**: Genera código y lo valida (tests, correctness, performance)
+
+2. **Juicio**: Si falla, captura error COMPLETO:
+   - Traceback completo (no truncado)
+   - Inputs que causaron el error
+   - Valores esperados vs reales
+   - Categoría automática del error
+
+3. **Diagnóstico**: Consulta meta-aprendizaje:
+   - Carga `global_learning.json` con patrones históricos
+   - Genera hints adaptativos según categoría de error
+   - Prepara prompt Chain-of-Thought para healing
+
+4. **Réplica**: El MISMO modelo que generó el error intenta arreglarlo:
+   - Máximo 3 intentos de sanación
+   - Detecta loops infinitos por hash de error_signature
+   - Valida código curado contra todo el pipeline
+   - Registra intento en historial
+
+### Categorías de Error Detectadas
+
+- **type_mismatch**: Firma incompatible → "preserva función signature"
+- **precision_error**: Float precision (0.999999 vs 1.0) → "usa math.isclose"
+- **recursion_error**: RecursionError → "convierte a iterativo"
+- **logic_error**: Resultado incorrecto → "revisa algoritmo"
+- **timeout_error**: Infinite loop/timeout → "timeout detection"
+
+### Meta-Learning: `global_learning.json`
+
+Cada proyecto acumula aprendizaje cross-project:
+```json
+{
+  "total_healing_attempts": 42,
+  "success_rate": "73.8%",
+  "model_performance": {
+    "qwen2.5-coder:7b": {
+      "success_rate": "68%",
+      "common_error_types": {"logic_error": 12, "recursion_error": 5}
+    }
+  },
+  "error_patterns": {
+    "recursion_error": {
+      "healing_rate": "85%",
+      "common_hints": ["convert to iterative", "add base case"]
+    }
+  }
+}
+```
+
+## 7 Características Principales
+
+✅ **1. Tests Ley Suprema** (v4)
 Tests se generan automáticamente en Gen 0 como contrato inmutable. Todas las mejoras se validan contra estos tests; si una los rompe, se rechaza automáticamente.
 
-### ✅ 2. Separación Correctness ≠ Performance
+✅ **2. Separación Correctness ≠ Performance** (v4)
 - **Inputs pequeños**: validar que mejoras dan resultado correcto
 - **Inputs grandes**: medir performance real
 - Detecta "mejoras falsas" que optimizan para un caso pero rompen otros
 
-### ✅ 3. Invariantes Emergentes
+✅ **3. Invariantes Emergentes** (v4)
 Sistema genera automáticamente 50 inputs exploratorios, ejecuta Gen 0 con ellos, y extrae invariantes de comportamiento (tipo de retorno, determinismo, monotonía, etc.). Rechaza mejoras que violen invariantes hard (>5% violación) y penaliza soft (>20% violación).
 
-### ✅ 4. Detección de Convergencia
+✅ **4. Detección de Convergencia** (v4)
 Monitorea mejoras recientes: si <1% durante 3+ generaciones consecutivas, pausa automáticamente. Muestra mensaje claro: "🔍 CONVERGENCIA DETECTADA" y continúa esperando instrucciones.
 
-### ✅ 5. Métricas de Estabilidad
+✅ **5. Métricas de Estabilidad** (v4)
 Calcula no solo tiempo promedio sino varianza y jitter. Generación 0 es hipótesis inicial; varianza establece baseline de "ruido" del sistema. Detecta si mejoras son reales o ruido.
 
-### ✅ 6. Multi-Modelo Rotativo
+✅ **6. Multi-Modelo Rotativo** (v4)
 - **Gen 1, 4, 7...**: qwen2.5-coder:7b (generador rápido)
 - **Gen 2, 5, 8...**: deepseek-coder-v2:16b (el más preciso)
 - **Gen 3, 6, 9...**: llama3.2:11b (balance velocidad-calidad)
 - Rotación fija evita sesgo de un solo modelo
 
-### ✅ 7. Dashboard con Observación
+✅ **7. Autocuración Recursiva (v5 - NUEVO)**
+Cuando código falla, el modelo que lo generó lo cura mediante:
+- Captura detallada del error con traceback completo
+- Chain-of-Thought healing con 3 fases (DIAGNÓSTICO → ESTRATEGIA → CÓDIGO SANADO)
+- Hints adaptativos basados en categoría de error
+- Retry loop con detección de infinite loop
+- Meta-learning acumulativo en `global_learning.json`
+
+## Dashboard con Observación (v4)
+
 Genera `dashboard.html` con:
 - **Stats**: Baseline, Mejor Tiempo, Mejora %, Generaciones
 - **Observación**: Tendencia (Mejorando/Estancada/Convergiendo), Proyección (+3 gens), Estabilidad
